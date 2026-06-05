@@ -1,0 +1,22 @@
+{
+  "window_title": "Xbox",
+  "detection_threshold": 0.55,
+  "template_path": "imagens/Final Corrida/Captura de tela 2026-05-25 205555.png",
+  "ocr_provider": "easyocr",
+  "google_credentials_path": "credentials.json",
+  "csv_path": "telemetria_forza.csv",
+  "rois": {
+    "race_track_name": {
+      "x": 0.10,
+      "y": 0.12,
+      "w": 0.50,
+      "h": 0.08
+    },
+    "leaderboard_table": {
+      "x": 0.10,
+      "y": 0.20,
+      "w": 0.80,
+      "h": 0.65
+    }
+  }
+}

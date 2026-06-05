@@ -1,0 +1,30 @@
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environments
+.env
+.venv
+env/
+venv/
+
+# Project-specific temporary files
+temp_table_bin.png
+temp_track_bin.png
+debug_capture.png
+debug_roi_green.png
+
+# Excluir pastas de capturas pesadas de telas de jogo
+capturas_fim/
+capturas_simuladas/
+dataset/
+
+# Excluir banco de dados simulado e backups
+telemetria_simulada.csv
+telemetria_simulada.csv.bak
+telemetria_forza.csv.bak
+
+# Credenciais e chaves privadas
+credentials.json
