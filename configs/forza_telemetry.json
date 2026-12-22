@@ -1,0 +1,31 @@
+{
+  "experiment_name": "forza_telemetry",
+  "window_title": "Xbox",
+  "target_player": "CarlinCarlinhus",
+  "target_player_aliases": [
+    "carlin",
+    "carlinhus"
+  ],
+  "detection_threshold": 0.55,
+  "template_path": "images/final_race/Captura de tela 2026-05-25 205555.png",
+  "ocr_provider": "easyocr",
+  "ocr_gpu": false,
+  "google_credentials_path": "credentials.json",
+  "debug_dir": "artifacts/debug",
+  "save_debug_images": true,
+  "live": {
+    "db_path": "artifacts/db/cv_lab.sqlite",
+    "captures_dir": "images/captures/live",
+    "dataset_dir": "dataset",
+    "dataset_name": "forza_end_race",
+    "save_dataset": true
+  },
+  "simulation": {
+    "db_path": "artifacts/db/cv_lab_simulation.sqlite",
+    "captures_dir": "images/captures/simulation",
+    "dataset_dir": "artifacts/datasets/simulation",
+    "dataset_name": "forza_simulation",
+    "save_dataset": true,
+    "input_images_dir": "images/final_race"
+  }
+}

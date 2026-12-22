@@ -1,0 +1,593 @@
+{
+  "version": 1,
+  "tracks": [
+    {
+      "slug": "circuito_de_shirakawa",
+      "name": "Circuito de Shirakawa",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Evento Qualificatório",
+      "distance_km": 3.2,
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": [],
+      "layout_image_path": "images/tracks/circuito_de_shirakawa.png"
+    },
+    {
+      "slug": "circuito_de_daikoku",
+      "name": "Circuito de Daikoku",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Amarela",
+      "distance_km": 2.7,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [
+        "Circuitode Daikoku"
+      ],
+      "layout_image_path": "images/tracks/circuito_de_daikoku.png"
+    },
+    {
+      "slug": "sprint_da_ferroviaria_de_toquio",
+      "name": "Sprint da Ferroviária de Tóquio",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Verde",
+      "distance_km": 6.8,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/sprint_da_ferroviaria_de_toquio.png"
+    },
+    {
+      "slug": "sprint_do_festival",
+      "name": "Sprint do Festival",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Verde",
+      "distance_km": 7.8,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/sprint_do_festival.png"
+    },
+    {
+      "slug": "circuito_de_shimanoyama",
+      "name": "Circuito de Shimanoyama",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Verde",
+      "distance_km": 1.1,
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": [
+        "Circuito de Shimanovama"
+      ],
+      "layout_image_path": "images/tracks/circuito_de_shimanoyama.png"
+    },
+    {
+      "slug": "pista_de_arrancadas_do_festival",
+      "name": "Pista de Arrancadas do Festival",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Verde",
+      "distance_km": 1.0,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/pista_de_arrancadas_do_festival.png"
+    },
+    {
+      "slug": "circuito_de_narai_juku",
+      "name": "Circuito de Narai-Juku",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Azul",
+      "distance_km": 2.4,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/circuito_de_narai_juku.png"
+    },
+    {
+      "slug": "sprint_de_shikisai",
+      "name": "Sprint de Shikisai",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Azul",
+      "distance_km": 7.7,
+      "is_unlocked": true,
+      "completed": false,
+      "won": false,
+      "aliases": [],
+      "layout_image_path": "images/tracks/sprint_de_shikisai.png"
+    },
+    {
+      "slug": "perseguicao_festival",
+      "name": "Perseguição no Festival",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Ohtani",
+      "distance_km": 6.6,
+      "layout_image_path": "images/tracks/perseguicao_no_festival.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": [
+        "Perseguição Festival"
+      ]
+    },
+    {
+      "slug": "arashiyama_takao",
+      "name": "Arashiyama Takao",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Minamino",
+      "distance_km": 4.8,
+      "layout_image_path": "images/tracks/arashiyama_takao.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [
+        "Arashivama Takao"
+      ]
+    },
+    {
+      "slug": "investida_do_girassol",
+      "name": "Investida do Girassol",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Hokubu",
+      "distance_km": 6.1,
+      "layout_image_path": "images/tracks/investida_do_girassol.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "cross_country_de_shinjuku_gyoen",
+      "name": "Cross Country de Shinjuku Gyoen",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Verde",
+      "distance_km": 6.0,
+      "layout_image_path": "images/tracks/cross_country_de_shinjuku_gyoen.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [
+        "Cross Countrv de Shiniuku Gvoen"
+      ]
+    },
+    {
+      "slug": "subida_de_matsumi",
+      "name": "Subida de Matsumi",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Ohtani",
+      "distance_km": null,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "investida_nas_docas_de_toquio",
+      "name": "Investida nas Docas de Tóquio",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": null,
+      "distance_km": null,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [
+        "Investidanas Docas de Tóauio"
+      ]
+    },
+    {
+      "slug": "kita_ine",
+      "name": "Kita Ine",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Ito",
+      "distance_km": 6.6,
+      "layout_image_path": "images/tracks/kita_ine.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [
+        "KitaIne"
+      ]
+    },
+    {
+      "slug": "trilha_de_kinkaku_ji",
+      "name": "Trilha de Kinkaku-ji",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Amarela",
+      "distance_km": 5.5,
+      "layout_image_path": "images/tracks/trilha_de_kinkaku_ji.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "um_dia_de_robo",
+      "name": "Um Dia de Robô",
+      "race_type": null,
+      "wristband": null,
+      "distance_km": null,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "bandai_azuma",
+      "name": "Bandai Azuma",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Shimanoyama",
+      "distance_km": 4.7,
+      "layout_image_path": "images/tracks/bandai_azuma.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "hakone_nanamagari",
+      "name": "Hakone Nanamagari",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Nangan",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "monte_haruna",
+      "name": "Monte Haruna",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Takashiro",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "norikura_skyline",
+      "name": "Norikura Skyline",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Sotoyama",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "perseguicao_de_daikoku",
+      "name": "Perseguição de Daikoku",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região da Cidade de Tóquio",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "descida_de_norikura",
+      "name": "Descida de Norikura",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Sotoyama",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "corrida_de_nachi",
+      "name": "Corrida de Nachi",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Takashiro",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "descida_da_rainbow_bridge",
+      "name": "Descida da Rainbow Bridge",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Nangan",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "investida_de_shimanoyama",
+      "name": "Investida de Shimanoyama",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Shimanoyama",
+      "distance_km": 8.4,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/investida_de_shimanoyama.png"
+    },
+    {
+      "slug": "perseguicao_de_minami",
+      "name": "Perseguição de Minami",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Shimanoyama",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "descida_do_rio",
+      "name": "Descida do Rio",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região de Minamino",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "trilha_do_aerodromo",
+      "name": "Trilha do Aeródromo",
+      "race_type": "Corrida de Terra",
+      "wristband": "Evento Qualificatório",
+      "distance_km": 6.7,
+      "layout_image_path": "images/tracks/trilha_do_aerodromo.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": [
+        "Trilba do Aeródromo"
+      ]
+    },
+    {
+      "slug": "corrida_mista_de_chiheisen",
+      "name": "Corrida Mista de Chiheisen",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Verde",
+      "distance_km": 2.6,
+      "layout_image_path": "images/tracks/corrida_mista_de_chiheisen.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "corrida_mista_de_sekibe",
+      "name": "Corrida Mista de Sekibe",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Verde",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "corrida_mista_de_taiyaki",
+      "name": "Corrida Mista de Taiyaki",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Verde",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "corrida_mista_de_hirosaki",
+      "name": "Corrida Mista de Hirosaki",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Rosa",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "corrida_mista_do_estadio_horizon",
+      "name": "Corrida Mista do Estádio Horizon",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Azul",
+      "distance_km": 3.9,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/corrida_mista_do_estadio_horizon.png"
+    },
+    {
+      "slug": "corrida_mista_de_kawazu_n",
+      "name": "Corrida Mista de Kawazu N...",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Laranja",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "trilha_de_takashiro",
+      "name": "Trilha de Takashiro",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Rosa",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "trilha_da_cachoeira",
+      "name": "Trilha da Cachoeira",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Azul",
+      "distance_km": 5.8,
+      "is_unlocked": true,
+      "completed": false,
+      "won": false,
+      "aliases": [],
+      "layout_image_path": "images/tracks/trilha_da_cachoeira.png"
+    },
+    {
+      "slug": "corrida_mista_de_sotoyama",
+      "name": "Corrida Mista de Sotoyama",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Azul",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "trilha_de_hokubu",
+      "name": "Trilha de Hokubu",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Rosa",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "corrida_mista_do_girassol",
+      "name": "Corrida Mista do Girassol",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Laranja",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "corrida_mista_da_floresta_de_bambu",
+      "name": "Corrida Mista da Floresta de Bambu",
+      "race_type": "Corrida de Terra",
+      "wristband": "Pulseira Laranja",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "cross_country_do_parque_eolico",
+      "name": "Cross Country do Parque Eólico",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Evento Qualificatório",
+      "distance_km": 6.3,
+      "layout_image_path": "images/tracks/cross_country_do_parque_eolico.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [
+        "Cross Countrv do Paraue Eólico",
+        "CroccCountrudo Darduo Folco"
+      ]
+    },
+    {
+      "slug": "cross_country_do_templo",
+      "name": "Cross Country do Templo",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Amarela",
+      "distance_km": 7.0,
+      "layout_image_path": "images/tracks/cross_country_do_templo.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": [
+        "Cross Countrv do Templo"
+      ]
+    },
+    {
+      "slug": "circuito_cross_country_das_docas_da_cidade",
+      "name": "Circuito Cross Country das Docas da Cidade",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Verde",
+      "distance_km": 3.8,
+      "layout_image_path": "images/tracks/circuito_cross_country_das_docas_da_cidade.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": [
+        "Circuito Cross Countrv das Docas da Cid"
+      ]
+    },
+    {
+      "slug": "circuito_cross_country_no_estadio",
+      "name": "Circuito Cross Country no Estádio",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Verde",
+      "distance_km": 3.2,
+      "layout_image_path": "images/tracks/circuito_cross_country_no_estadio.png",
+      "is_unlocked": true,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "cross_country_de_shimanoyama",
+      "name": "Cross Country de Shimanoyama",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Azul",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "circuito_cross_country_de_oka",
+      "name": "Circuito Cross Country de Oka",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Azul",
+      "distance_km": 3.9,
+      "layout_image_path": "images/tracks/circuito_cross_country_de_oka.png",
+      "is_unlocked": true,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "circuito_cross_country_da_f",
+      "name": "Circuito Cross Country da F...",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Azul",
+      "distance_km": null,
+      "is_unlocked": false,
+      "completed": false,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "circuito_de_edamame",
+      "name": "Circuito de Edamame",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Azul",
+      "distance_km": 1.1,
+      "layout_image_path": "images/tracks/circuito_de_edamame.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": []
+    }
+  ]
+}

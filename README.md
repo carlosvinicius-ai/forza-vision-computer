@@ -1,140 +1,88 @@
-# Forza Horizon Telemetry Capture System
+# Computer Vision Lab — Forza Horizon Telemetry & Experimentation
 
-Este projeto é um sistema automatizado de monitoramento e extração de telemetria final para o **Forza Horizon 5** (focado no Xbox Cloud Gaming). Ele utiliza técnicas de processamento de imagens e Visão Computacional leve com OpenCV para detectar o encerramento de corridas e extrair dados detalhados das tabelas de classificação através de OCR (Optical Character Recognition) com EasyOCR ou Google Vision API.
+Laboratório modular de **Visão Computacional** em Python utilizando **OpenCV**, **PyTorch** e **SQLite** (`sqlite3`), estruturado para estudar, testar e comparar técnicas de processamento de imagens, OCR e modelos de Machine Learning / Deep Learning com rastreabilidade de execuções.
 
-Projetado sob os conceitos de **Clean Architecture** (Arquitetura Limpa), o sistema desacopla totalmente a lógica de negócio (domínio) de dependências externas (como bibliotecas gráficas ou motores de OCR específicos), tornando-o modular, extensível e fácil de testar.
-
----
-
-## 🛠️ Como o Sistema Funciona (Pipeline)
-
-O sistema opera através de um pipeline contínuo de processamento de imagem dividido em 5 etapas principais:
-
-```mermaid
-graph TD
-    A[1. Captura de Janela] --> B[2. Detecção de Layout - Template Matching]
-    B -->|Match >= Limiar| C[3. Estabilização e Recorte Dinâmico - ROIs]
-    C --> D[4. Pré-processamento e OCR]
-    D --> E[5. Parsing de Dados e Salvamento]
-    E --> F[6. Geração de Dataset Rotulado]
-```
-
-### 1. Captura Inteligente de Tela (`WindowCapture`)
-* O capturador localiza o processo do jogo (seja o aplicativo nativo ou a aba do navegador executando o Xbox Cloud Gaming).
-* **Tratamento de Cloaking (Windows UWP):** Aplicativos modernos do Windows (UWP) são suspensos/ocultados quando perdem o foco. O capturador detecta automaticamente a janela em foco ativa e, se ela corresponder ao jogo, inicia a captura instantaneamente, evitando capturas vazias ou pretas.
-
-### 2. Detecção de Layout (`OpenCVRaceDetector`)
-* Ao invés de usar filtros de cores rígidos (que falham sob compressão de vídeo e mudanças climáticas da pista), o sistema usa **Template Matching** em escala de cinza.
-* Ele busca na tela a forma estrutural do cabeçalho da tabela de classificação (`Piloto | Carro | Classe | Tempo`).
-* O template do cabeçalho é **redimensionado proporcionalmente** de acordo com a resolução ativa da janela de captura, tornando o detector 100% compatível com qualquer resolução ou redimensionamento de tela.
-
-### 3. Estabilização e Recorte Dinâmico (`ROIs`)
-* Quando a tela de classificação final é detectada, o sistema aguarda **2.0 segundos** para que as animações do jogo terminem e as informações de tempo/posições estejam totalmente carregadas.
-* O template matching nos dá uma coordenada central rígida (a "âncora"). Com base nessa âncora, o sistema calcula as regiões de interesse (ROIs) usando deslocamentos geométricos proporcionais:
-  * **ROI da Pista:** Bounding box localizado acima da âncora.
-  * **ROI da Tabela:** Bounding box localizado abaixo da âncora, cobrindo as 12 posições.
-
-### 4. Pré-processamento e OCR (`ImagePreprocessor` & `OCRService`)
-* Antes de enviar para o OCR, as imagens cortadas passam por tratamento no OpenCV:
-  * Conversão para escala de cinza.
-  * Redimensionamento por interpolação cúbica de **2x** (upscaling), que suaviza as bordas das fontes e melhora drasticamente a legibilidade dos caracteres pequenos.
-* As imagens tratadas são processadas pelo motor de OCR configurado para extrair as linhas de texto bruto.
-
-### 5. Parsing e Extração (`TelemetryRepository`)
-* O parser limpa ruídos do OCR e utiliza **busca difusa (fuzzy matching)** com algoritmo de distância de texto para localizar o nome do jogador alvo, mesmo com distorções de caracteres comuns (ex: ler `l` como `i`).
-* Uma vez localizada a linha do jogador, expressões regulares (Regex) filtram e separam:
-  * A **Classe** do veículo (Letras: D, C, B, A, S1, S2, X).
-  * O **PI** (Performance Index: números entre 100 e 999+).
-  * O **Tempo Final** ou melhor volta.
-* Caso falte alguma informação crucial (como o tempo final do jogador), o registro é descartado temporariamente para evitar dados corrompidos no banco.
-
-### 6. Autolabeling Dataset
-* A cada corrida bem-sucedida, o sistema salva o screenshot completo do jogo e as ROIs isoladas de pista/tabela, vinculando-as a um arquivo `labels.json` com os dados textuais validados. Isso gera automaticamente um **dataset rotulado de alta qualidade**, pronto para ser utilizado no retreinamento e refinamento dos modelos de OCR.
+O primeiro experimento ativo do laboratório (`forza_telemetry`) monitora telas de classificação final do **Forza Horizon 5** (Xbox Cloud Gaming), realiza detecção estrutural por Template Matching em OpenCV, extrai telemetria via OCR (EasyOCR/PyTorch ou Google Vision API) e persiste resultados e metadados de dataset em SQLite.
 
 ---
 
-## 📂 Organização da Arquitetura (Clean Architecture)
+## Estrutura do Projeto
 
-O projeto está estruturado em camadas para garantir o desacoplamento:
-
-```
-├── dataset/                     # Imagens e labels JSON do dataset auto-rotulado
-├── docs/                        # Documentações e capturas de features do Forza
-├── imagens/                     # Imagens de templates para o matching
-│
-├── main.py                      # Composition Root (Entrada do sistema vivo)
-├── test_simulation.py           # Script de teste e validação offline
-├── config.json                  # Arquivo de configurações e parâmetros de limiares
-│
-└── src/
-    ├── domain/                  # LÓGICA DE NEGÓCIO PURA (Sem frameworks)
-    │   ├── entities.py          # Entidade TelemetryRecord
-    │   └── use_cases.py         # CaptureTelemetryUseCase (Orquestrador do Fluxo)
-    │
-    ├── interfaces/              # PORTS (Contratos Abstratos dos Serviços)
-    │   ├── capture_service.py   # Contrato para captura gráfica
-    │   ├── detector_service.py  # Contrato para detecção de tela
-    │   ├── ocr_service.py       # Contrato para motores de OCR
-    │   ├── telemetry_repo.py    # Contrato para banco de dados CSV
-    │   └── dataset_repo.py      # Contrato para banco de dados do Dataset
-    │
-    └── infrastructure/          # ADAPTERS (Tecnologias e Bibliotecas Concretas)
-        ├── capture/             # Capturador Windows/UWP (pygetwindow + PIL)
-        ├── vision/              # Detector OpenCV (template matching)
-        ├── ocr/                 # Provedores EasyOCR e Google Vision API
-        ├── persistence/         # Repositórios CSV e JSON Dataset local
-        └── preprocessing/       # Binarizador e scaler OpenCV
+```text
+├── configs/
+│   └── forza_telemetry.json          # Configurações centralizadas (live e simulation)
+├── images/
+│   ├── final_race/                   # Templates e amostras de validação offline
+│   └── captures/
+│       ├── live/                     # Capturas reais de corrida (gitignored)
+│       └── simulation/               # Capturas de simulações (gitignored)
+├── dataset/                          # Imagens e ROIs do dataset real (gitignored)
+├── artifacts/                        # Saídas geradas em tempo de execução (gitignored)
+│   ├── db/
+│   │   ├── cv_lab.sqlite             # Banco SQLite principal (execuções reais + dataset)
+│   │   └── cv_lab_simulation.sqlite  # Banco SQLite isolado para simulações/testes
+│   ├── debug/                        # Imagens temporárias de calibração
+│   └── legacy_csv/                   # Backup preservado dos CSVs antigos migrados
+├── docs/                             # Documentação de domínio (ex.: features.md)
+├── src/
+│   ├── core/                         # Componentes reutilizáveis (config, capture, preprocessing, storage, reproducibility)
+│   ├── persistence/                  # Acesso centralizado ao SQLite, schema versionado e migrações
+│   ├── models/                       # Detectores, provedores OCR e futuros modelos PyTorch/ML
+│   └── experiments/                  # Experimentos autocontidos (ex.: forza_telemetry)
+├── tests/                            # Suíte automatizada de testes e simulação offline (test_simulation.py)
+├── main.py                           # Entrypoint de monitoramento ao vivo
+└── requirements.txt                  # Dependências Python para a .venv
 ```
 
 ---
 
-## ⚙️ Configuração e Instalação
+## Ambiente Virtual (`.venv`) e Instalação
 
-### Pré-requisitos
-Certifique-se de utilizar um ambiente Python (ou ambiente Anaconda) com as seguintes dependências instaladas:
-* Python 3.9 ou superior
-* OpenCV (`opencv-python`)
-* EasyOCR
-* PyGetWindow (para Windows)
-* Pillow
-* PyTorch (necessário para rodar o EasyOCR localmente)
+O projeto utiliza um ambiente virtual Python local (`.venv`):
 
-### Instalação
-Clone o repositório e instale as dependências:
-```bash
-pip install opencv-python easyocr pygetwindow pillow torch
+```powershell
+# Criar a venv (caso ainda não exista)
+python -m venv .venv
+
+# Instalar dependências
+.\.venv\Scripts\pip.exe install -r requirements.txt
 ```
 
 ---
 
-## 🎮 Como Executar
+## Como Executar
 
-### 1. Configuração Inicial (`config.json`)
-Configure o nome do processo/janela do seu jogo e a rota do seu arquivo de dados.
-```json
-{
-  "window_title": "Xbox",
-  "detection_threshold": 0.55,
-  "template_path": "imagens/Final Corrida/Captura de tela 2026-05-25 205555.png",
-  "ocr_provider": "easyocr",
-  "csv_path": "telemetria_forza.csv"
-}
+### 1. Monitoramento em Tempo Real (Base Real)
+Registra corridas em `artifacts/db/cv_lab.sqlite` e capturas em `images/captures/live/`:
+```powershell
+.\.venv\Scripts\python.exe main.py
 ```
 
-### 2. Executando o Monitoramento em Tempo Real
-1. Inicie o jogo Forza Horizon 5 no Xbox Cloud Gaming.
-2. Abra o terminal na pasta do projeto e execute o script:
-   ```bash
-   python main.py
-   ```
-3. Foque/clique na janela do jogo para deixá-la ativa. O sistema mudará o estado de diagnóstico para `Monitorando...` no console.
-4. Ao final da corrida, a telemetria será automaticamente registrada no CSV e o dataset de imagens será gerado na pasta `dataset/`.
+### 2. Simulação Offline em Lote (Base Isolada)
+Processa as imagens em `images/final_race/` e grava exclusivamente em `artifacts/db/cv_lab_simulation.sqlite` (sem misturar com os dados reais):
+```powershell
+.\.venv\Scripts\python.exe tests/test_simulation.py
+```
 
-### 3. Executando a Simulação Offline (Lote)
-Se você deseja testar melhorias no OCR ou alterar o detector sem precisar rodar o jogo:
-1. Adicione capturas de tela das telas de classificação na pasta `imagens/Final Corrida/`.
-2. Rode o script de simulação local:
-   ```bash
-   python test_simulation.py
-   ```
-3. O simulador processará instantaneamente (sem esperas) as imagens de teste e gerará os resultados no arquivo `telemetria_simulada.csv`.
+### 3. Executar Testes Automatizados
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+---
+
+## Persistência SQLite e Reprodutibilidade
+
+Todas as consultas SQL estão centralizadas em `src/persistence/` com `PRAGMA foreign_keys = ON`, modo `WAL`, transações explícitas e controle de versão em `schema_migrations`:
+
+- **`experiment_runs`**: registra cada execução (`experiment_name`, `mode`, `model_name`, snapshot JSON de configuração, `device`, `seed`, `git_commit`, status e duração).
+- **`telemetry_records`**: telemetria estruturada das corridas vinculada a `run_id`, com caminhos relativos portáveis para os screenshots.
+- **`dataset_samples`**: índice relacional das amostras rotuladas (imagem completa, ROIs, rótulos JSON e coluna `split` para uso futuro em `torch.utils.data.Dataset`).
+- **`run_metrics`**: métricas escalares por execução (ex.: `images_total`, `valid_records_saved`, `avg_match_score`, `loss`, `accuracy`).
+
+---
+
+## Como Adicionar Novos Experimentos ou Modelos (OpenCV / PyTorch)
+
+1. **Novo modelo** (ex.: classificador PyTorch `nn.Module` ou detector alternativo): crie em `src/models/<categoria>/`, mantendo-o independente de persistência.
+2. **Novo experimento**: crie uma pasta em `src/experiments/<nome_experimento>/` com sua configuração em `configs/<nome_experimento>.json`, reutilizando `src/core/` (pré-processamento, storage, reprodutibilidade) e `src/persistence/` (`ExperimentRunRepository`, `DatasetRepository`).

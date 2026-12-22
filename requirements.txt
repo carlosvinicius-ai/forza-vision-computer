@@ -1,0 +1,12 @@
+# Core Computer Vision & Deep Learning dependencies
+opencv-python>=4.8.0
+numpy>=1.24.0
+torch>=2.0.0
+easyocr>=1.7.0
+pillow>=10.0.0
+
+# Windows window capture
+pygetwindow>=0.0.9
+
+# Optional OCR provider (uncomment if using Google Cloud Vision API)
+# google-cloud-vision>=3.4.0
