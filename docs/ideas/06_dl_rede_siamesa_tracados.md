@@ -6,7 +6,7 @@ Construir um modelo de **embeddings visuais** em PyTorch (usando *Transfer Learn
 ---
 
 ## 2. Por que Few-Shot / Metric Learning?
-No catálogo atual (`images/tracks/`), temos **1 imagem limpa por pista** (26 pistas e crescendo). Um classificador softmax tradicional sofre com apenas 1 exemplo por classe, mas **Metric Learning** resolve exatamente esse cenário:
+No catálogo atual (`images/tracks/`), temos **1 imagem limpa por pista** (31 traçados cadastrados e crescendo). Um classificador softmax tradicional sofre com apenas 1 exemplo por classe, mas **Metric Learning** resolve exatamente esse cenário:
 - Gera pares positivos (mesma pista com data augmentation: rotação, crop parcial, ruído, espessura de traço) e pares negativos (pistas diferentes).
 - Treina um codificador (`ResNet18` / `MobileNetV3-Small` congelado + cabeça de projeção) com `ContrastiveLoss` ou `TripletMarginLoss` para aproximar embeddings da mesma pista e afastar pistas distintas.
 - Na inferência, basta calcular a **similaridade de cosseno** contra o banco de embeddings das pistas conhecidas!
@@ -17,7 +17,7 @@ No catálogo atual (`images/tracks/`), temos **1 imagem limpa por pista** (26 pi
 
 ```mermaid
 flowchart LR
-    A["images/tracks/*.png (26+ pistas)"] --> B["Gerador de Pares / Triplets com Augmentation"]
+    A["images/tracks/*.png (31+ pistas)"] --> B["Gerador de Pares / Triplets com Augmentation"]
     B --> C["Backbone PyTorch (MobileNetV3 / ResNet18)"]
     C --> D["Embedding Vetorial (128-d normalizado)"]
     D --> E["TripletMarginLoss / Cosine Similarity"]

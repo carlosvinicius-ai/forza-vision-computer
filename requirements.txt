@@ -3,10 +3,17 @@ opencv-python>=4.8.0
 numpy>=1.24.0
 torch>=2.0.0
 easyocr>=1.7.0
+rapidocr-onnxruntime>=1.3.0
 pillow>=10.0.0
 
 # Windows window capture
 pygetwindow>=0.0.9
+
+# Web Dashboard & Visual Pipeline Inspector (FastAPI)
+fastapi>=0.115.0
+uvicorn>=0.30.0
+python-multipart>=0.0.9
+httpx>=0.27.0
 
 # Optional OCR provider (uncomment if using Google Cloud Vision API)
 # google-cloud-vision>=3.4.0

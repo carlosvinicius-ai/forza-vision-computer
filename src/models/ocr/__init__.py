@@ -1,3 +1,3 @@
-from src.models.ocr.providers import EasyOCRProvider, GoogleVisionOCRProvider
+from src.models.ocr.providers import EasyOCRProvider, GoogleVisionOCRProvider, RapidOCRProvider
 
-__all__ = ["EasyOCRProvider", "GoogleVisionOCRProvider"]
+__all__ = ["RapidOCRProvider", "EasyOCRProvider", "GoogleVisionOCRProvider"]

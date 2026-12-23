@@ -19,7 +19,7 @@ from src.experiments.forza_telemetry.parser import ForzaTelemetryParser
 from src.experiments.forza_telemetry.pipeline import ForzaTelemetryPipeline
 from src.experiments.forza_telemetry.track_matcher import TrackMatcher
 from src.models.detectors import OpenCVRaceDetector
-from src.models.ocr import EasyOCRProvider, GoogleVisionOCRProvider
+from src.models.ocr import EasyOCRProvider, GoogleVisionOCRProvider, RapidOCRProvider
 from src.persistence import (
     DatabaseManager,
     DatasetRepository,
@@ -43,13 +43,15 @@ class MockCaptureService:
 
 
 def _build_ocr_provider(config: dict[str, Any]):
-    ocr_choice = str(config.get("ocr_provider", "easyocr")).lower()
+    ocr_choice = str(config.get("ocr_provider", "rapidocr")).lower()
     if ocr_choice == "google":
         return (
             GoogleVisionOCRProvider(credentials_path=config.get("google_credentials_path", "credentials.json")),
             "template_matching+google_vision",
             "cloud_api",
         )
+    if ocr_choice == "rapidocr":
+        return RapidOCRProvider(), "template_matching+rapidocr", "cpu"
     prefer_gpu = bool(config.get("ocr_gpu", False))
     provider = EasyOCRProvider(gpu=prefer_gpu)
     return provider, "template_matching+easyocr", None
@@ -126,6 +128,9 @@ def run_live(config_path: str | Path | None = None) -> None:
         debug_dir=config.get("debug_dir", "artifacts/debug"),
         save_debug_images=bool(config.get("save_debug_images", True)),
         stabilization_seconds=2.0,
+        use_extraction_graph=bool(config.get("use_extraction_graph", True)),
+        table_height_multiplier=float(config.get("table_height_multiplier", 14.2)),
+        max_extraction_retries=1,
     )
 
     print("\n[Inicialização] Todos os módulos carregados com sucesso!")
@@ -247,6 +252,9 @@ def run_simulation(config_path: str | Path | None = None) -> int:
         debug_dir=config.get("debug_dir", "artifacts/debug"),
         save_debug_images=bool(config.get("save_debug_images", True)),
         stabilization_seconds=0.0,
+        use_extraction_graph=bool(config.get("use_extraction_graph", True)),
+        table_height_multiplier=float(config.get("table_height_multiplier", 14.2)),
+        max_extraction_retries=1,
     )
 
     input_dir = Path(sim_cfg.get("input_images_dir", "images/final_race"))

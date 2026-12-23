@@ -1,0 +1,86 @@
+/* ==========================================================================
+   APEX TELEMETRY — Design Tokens (Automotive Dark Minimal)
+   Inspired by Porsche / Polestar cockpit precision — zero neon, zero clutter
+   ========================================================================== */
+
+:root {
+  /* Surfaces */
+  --bg-void: #08090c;
+  --bg-surface: #101319;
+  --bg-elevated: #161a23;
+  --bg-inset: #0b0d12;
+  --bg-popover: rgba(20, 24, 33, 0.96);
+  --bg-topbar: rgba(8, 9, 12, 0.82);
+
+  /* Hairline Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-focus: rgba(225, 29, 72, 0.55);
+
+  /* Typography Ink */
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Brand Accent — Restrained Racing Crimson */
+  --accent: #e11d48;
+  --accent-hover: #f43f5e;
+  --accent-soft: rgba(225, 29, 72, 0.14);
+
+  /* Semantic Status */
+  --emerald: #10b981;
+  --emerald-soft: rgba(16, 185, 129, 0.14);
+  --amber: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.14);
+  --sky: #38bdf8;
+  --sky-soft: rgba(56, 189, 248, 0.14);
+  --danger: #f43f5e;
+  --danger-soft: rgba(244, 63, 94, 0.14);
+
+  /* Track Categories (Muted Motorsport Accents) */
+  --cat-road: #38bdf8;
+  --cat-dirt: #f97316;
+  --cat-cc: #10b981;
+  --cat-street: #c084fc;
+  --cat-event: #e11d48;
+
+  /* Forza Vehicle Classes */
+  --cls-d: #38bdf8;
+  --cls-c: #eab308;
+  --cls-b: #f97316;
+  --cls-a: #ef4444;
+  --cls-s1: #a855f7;
+  --cls-s2: #3b82f6;
+  --cls-x: #10b981;
+
+  /* Fonts */
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Geometry */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --topbar-height: 60px;
+  --content-max: 1360px;
+  --drawer-width: 284px;
+
+  /* Elevation */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  /* Layers */
+  --z-base: 1;
+  --z-topbar: 40;
+  --z-drawer-backdrop: 60;
+  --z-drawer: 70;
+  --z-modal: 90;
+  --z-popover: 120;
+  --z-toast: 150;
+}

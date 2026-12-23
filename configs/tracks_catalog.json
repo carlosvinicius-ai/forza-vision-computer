@@ -449,11 +449,12 @@
       "name": "Corrida Mista de Sotoyama",
       "race_type": "Corrida de Terra",
       "wristband": "Pulseira Azul",
-      "distance_km": null,
-      "is_unlocked": false,
-      "completed": false,
-      "won": false,
-      "aliases": []
+      "distance_km": 2.9,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/corrida_mista_de_sotoyama.png"
     },
     {
       "slug": "trilha_de_hokubu",
@@ -568,14 +569,15 @@
     },
     {
       "slug": "circuito_cross_country_da_f",
-      "name": "Circuito Cross Country da F...",
+      "name": "Circuito Cross Country da Floresta Nevada",
       "race_type": "Corrida de Cross Country",
       "wristband": "Pulseira Azul",
-      "distance_km": null,
-      "is_unlocked": false,
-      "completed": false,
+      "distance_km": 3.5,
+      "is_unlocked": true,
+      "completed": true,
       "won": false,
-      "aliases": []
+      "aliases": [],
+      "layout_image_path": "images/tracks/circuito_cross_country_da_f.png"
     },
     {
       "slug": "circuito_de_edamame",
@@ -584,6 +586,42 @@
       "wristband": "Pulseira Azul",
       "distance_km": 1.1,
       "layout_image_path": "images/tracks/circuito_de_edamame.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "fora_da_trilha",
+      "name": "Fora da Trilha",
+      "race_type": "Evento de Pulseira",
+      "wristband": "Evento de Pulseira",
+      "distance_km": 8.4,
+      "layout_image_path": "images/tracks/fora_da_trilha.jpg",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "investida_de_shuto",
+      "name": "Investida de Shuto",
+      "race_type": "Touge e Corrida de Rua",
+      "wristband": "Região da Cidade de Tóquio",
+      "distance_km": 8.4,
+      "layout_image_path": "images/tracks/investida_de_shuto.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "circuito_da_cidade_eletrica",
+      "name": "Circuito da Cidade Elétrica",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Rosa",
+      "distance_km": 4.4,
+      "layout_image_path": "images/tracks/circuito_da_cidade_eletrica.png",
       "is_unlocked": true,
       "completed": true,
       "won": false,

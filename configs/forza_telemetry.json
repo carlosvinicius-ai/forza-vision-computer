@@ -7,8 +7,10 @@
     "carlinhus"
   ],
   "detection_threshold": 0.55,
+  "table_height_multiplier": 14.2,
+  "use_extraction_graph": true,
   "template_path": "images/final_race/Captura de tela 2026-05-25 205555.png",
-  "ocr_provider": "easyocr",
+  "ocr_provider": "rapidocr",
   "ocr_gpu": false,
   "google_credentials_path": "credentials.json",
   "debug_dir": "artifacts/debug",

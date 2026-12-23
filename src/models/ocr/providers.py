@@ -1,4 +1,4 @@
-"""OCR model providers (EasyOCR backed by PyTorch, and optional Google Cloud Vision)."""
+"""OCR model providers (RapidOCR/ONNX, EasyOCR/PyTorch, and optional Google Cloud Vision)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,34 @@ from typing import Sequence
 
 import cv2
 import numpy as np
+
+
+class RapidOCRProvider:
+    """Fast local OCR provider powered by RapidOCR (ONNXRuntime CPU backend)."""
+
+    def __init__(self) -> None:
+        self.reader = None
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+
+            print("[Info] Carregando o RapidOCR (ONNXRuntime)...")
+            self.reader = RapidOCR()
+            print("[Info] RapidOCR carregado com sucesso.")
+        except ImportError:
+            print("[Erro] rapidocr-onnxruntime não está instalado. Execute: pip install rapidocr-onnxruntime")
+            self.reader = None
+
+    def extract_text(self, image_np: np.ndarray) -> list[str]:
+        if self.reader is None or image_np is None or image_np.size == 0:
+            return []
+        try:
+            results, _ = self.reader(image_np)
+            if not results:
+                return []
+            return [str(item[1]) for item in results if len(item) >= 2 and str(item[1]).strip()]
+        except Exception as exc:
+            print(f"[Erro] Falha ao extrair OCR com RapidOCR: {exc}")
+            return []
 
 
 class EasyOCRProvider:
@@ -27,7 +55,7 @@ class EasyOCRProvider:
             self.reader = None
 
     def extract_text(self, image_np: np.ndarray) -> list[str]:
-        if self.reader is None:
+        if self.reader is None or image_np is None or image_np.size == 0:
             return []
         try:
             results = self.reader.readtext(image_np)

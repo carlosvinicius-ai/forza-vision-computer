@@ -1,5 +1,7 @@
 # 08 — Pipeline em Grafo com Loop de Autocorreção (LangGraph)
 
+> **Status:** **Implementado (v1 local)** em `src/experiments/forza_agent_graph/` — integrado ao `ForzaTelemetryPipeline`, ao **Box / Pit Wall** e à **Análise de Captura** do **APEX TELEMETRY**. Evolução futura: fallback multimodal (VLM) para casos extremos.
+
 ## 1. Objetivo
 Evoluir o pipeline linear atual (`Detectar → Recortar → OCR → Parser → Salvar`) para um **Grafo de Estados com Loop Condicional** (ex.: usando LangGraph ou máquina de estados explícita), combinando processamento local rápido (OpenCV + EasyOCR) com recuperação automática e fallback multimodal (VLM) apenas quando houver baixa confiança ou inconsistência.
 
@@ -41,5 +43,7 @@ flowchart TD
 ---
 
 ## 5. Onde encaixar na arquitetura
-- **Experimento:** `src/experiments/forza_agent_graph/` (`state.py`, `nodes.py`, `graph.py`).
+- **Implementação atual (v1):**
+  - `src/experiments/forza_agent_graph/` (`state.py`, `graph.py`) — máquina de estados com `PlayerRowDetector` (OpenCV, 12/12 acertos em `images/final_race/`), **RapidOCR** (~5× mais rápido que EasyOCR em CPU), validação de campos e loop de fallback (`CLAHE` + tabela completa 1ª–12ª posição com `table_height_multiplier = 14.2`).
+  - Integrado ao painel web em `/api/inspector/run` (com trace de nós e tempos) e ao `LiveMonitorManager`.
 - **Métricas em `run_metrics`:** `local_resolution_rate`, `loop_retry_rate`, `vlm_fallback_rate`, `final_accuracy`.

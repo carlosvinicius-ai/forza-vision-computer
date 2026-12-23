@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APEX TELEMETRY — Telemetria Automotiva</title>
+  <link rel="stylesheet" href="/static/assets/tokens.css" />
+  <link rel="stylesheet" href="/static/assets/background.css" />
+  <link rel="stylesheet" href="/static/assets/typography.css" />
+  <link rel="stylesheet" href="/static/assets/components.css" />
+</head>
+<body>
+  <!-- ======================================================================
+       VIEW 0: EDITORIAL LANDING PAGE (Kora-inspired entry)
+       ====================================================================== -->
+  <div id="view-landing" class="landing-view">
+    <header class="landing-header">
+      <button type="button" class="brand-link" id="landing-brand-btn" aria-label="APEX TELEMETRY">
+        <span class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M5 21L13.2 7.2C14.1 5.7 16.3 5.8 17.1 7.4L23 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M10 17.5C12.2 14.3 15.8 13.6 19.6 15.8" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="15" cy="14.5" r="2.1" fill="#E11D48"/>
+          </svg>
+        </span>
+        <span class="brand-wordmark"><strong>APEX</strong><span>TELEMETRY</span></span>
+      </button>
+
+      <div class="landing-header-actions">
+        <button type="button" class="btn btn-secondary" id="landing-top-pitwall">Box / Pit Wall</button>
+        <button type="button" class="btn btn-primary" id="landing-top-enter">Entrar no Painel</button>
+      </div>
+    </header>
+
+    <main class="landing-main">
+      <section class="hero-grid">
+        <div class="hero-copy">
+          <span class="hero-kicker">Telemetria Automotiva de Precisão</span>
+          <h1 class="hero-headline">
+            Cada corrida registrada.<br />
+            <span>Cada milésimo no seu controle.</span>
+          </h1>
+          <p class="hero-sub">
+            Acompanhe resultados, circuitos, garagem e capturas automaticamente em um painel limpo, direto e feito para quem pilota — sem planilhas e sem distrações.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-enter-app">
+              Entrar no Painel
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+            <button type="button" class="btn btn-secondary btn-lg" id="btn-enter-pitwall">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
+              Abrir Box / Pit Wall
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-canvas-stage" aria-label="Visualização animada de traçado de circuito">
+          <canvas id="hero-3d-canvas"></canvas>
+          <div class="hero-stage-hud">
+            <div>
+              <div class="hero-stage-label">Traçado de Referência</div>
+              <div class="hero-stage-value" id="hero-sector-label">SETOR 01 • TELEMETRIA PRONTA</div>
+            </div>
+            <div class="hero-stage-value tabular" id="hero-lap-clock">01:42.380</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="landing-metrics-strip" aria-label="Resumo da base de corridas">
+        <div class="landing-metric">
+          <div class="landing-metric-value tabular" id="landing-kpi-races">—</div>
+          <div class="landing-metric-label">Corridas registradas</div>
+        </div>
+        <div class="landing-metric">
+          <div class="landing-metric-value tabular" id="landing-kpi-winrate">—</div>
+          <div class="landing-metric-label">Taxa de vitórias</div>
+        </div>
+        <div class="landing-metric">
+          <div class="landing-metric-value tabular" id="landing-kpi-tracks">—</div>
+          <div class="landing-metric-label">Circuitos catalogados</div>
+        </div>
+        <div class="landing-metric">
+          <div class="landing-metric-value tabular" id="landing-kpi-cars">—</div>
+          <div class="landing-metric-label">Carros na garagem</div>
+        </div>
+      </section>
+
+      <section>
+        <div class="landing-section-head">
+          <div>
+            <span class="eyebrow">Recursos principais</span>
+            <h2>O que o APEX faz por você</h2>
+          </div>
+        </div>
+        <div class="landing-features-grid">
+          <button type="button" class="feature-card" data-jump="monitor">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+            </div>
+            <h3>Box / Pit Wall</h3>
+            <p>Reconhece automaticamente a tela final da corrida e registra posição, carro, classe e tempo enquanto você segue acelerando.</p>
+            <span class="feature-link">Abrir monitoramento →</span>
+          </button>
+
+          <button type="button" class="feature-card" data-jump="tracks">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><circle cx="3" cy="17" r="2"/><circle cx="21" cy="7" r="2"/></svg>
+            </div>
+            <h3>Catálogo de Circuitos</h3>
+            <p>Organize traçados, categorias, distâncias, pulseiras e conquistas com filtros rápidos e visualização clara de progresso.</p>
+            <span class="feature-link">Explorar circuitos →</span>
+          </button>
+
+          <button type="button" class="feature-card" data-jump="inspector">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+            </div>
+            <h3>Análise de Captura</h3>
+            <p>Arraste qualquer print de chegada para visualizar a prévia instantânea, conferir as áreas detectadas e validar cada dado em segundos.</p>
+            <span class="feature-link">Analisar uma captura →</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <span>APEX TELEMETRY — Painel Pessoal de Corridas</span>
+      <span>Pronto para captura em tempo real</span>
+    </footer>
+  </div>
+
+  <!-- ======================================================================
+       VIEW 1: MAIN APPLICATION SHELL (Slim Topbar + Hamburger Drawer)
+       ====================================================================== -->
+  <div id="view-app" class="app-shell view-hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="hamburger-btn" id="btn-hamburger" aria-label="Abrir menu de navegação" aria-controls="nav-drawer" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+
+        <button type="button" class="brand-link" id="btn-brand-home" title="Voltar para a tela inicial">
+          <span class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M5 21L13.2 7.2C14.1 5.7 16.3 5.8 17.1 7.4L23 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M10 17.5C12.2 14.3 15.8 13.6 19.6 15.8" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="15" cy="14.5" r="2.1" fill="#E11D48"/>
+            </svg>
+          </span>
+          <span class="brand-wordmark"><strong>APEX</strong><span>TELEMETRY</span></span>
+        </button>
+
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span class="topbar-section-title" id="page-title">Visão Geral</span>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="topbar-live-pill" class="status-pill" title="Abrir Box / Pit Wall">
+          Box em espera
+        </button>
+      </div>
+    </header>
+
+    <!-- Slide-over Hamburger Menu Drawer -->
+    <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+    <aside id="nav-drawer" class="nav-drawer" aria-label="Menu principal" aria-hidden="true">
+      <div class="drawer-head">
+        <span class="brand-wordmark"><strong>APEX</strong><span>TELEMETRY</span></span>
+        <button type="button" class="icon-btn" id="btn-drawer-close" aria-label="Fechar menu">&times;</button>
+      </div>
+
+      <nav class="drawer-nav" id="main-nav">
+        <button type="button" class="nav-item" data-action="landing">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+          <span>Início</span>
+        </button>
+        <div class="nav-divider" aria-hidden="true"></div>
+        <button type="button" class="nav-item active" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Visão Geral</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="monitor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+          <span>Box / Pit Wall</span>
+          <span class="nav-dot" id="drawer-live-dot"></span>
+        </button>
+        <button type="button" class="nav-item" data-tab="tracks">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><circle cx="3" cy="17" r="2"/><circle cx="21" cy="7" r="2"/></svg>
+          <span>Circuitos</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="races">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <span>Histórico</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="inspector">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>Análise de Captura</span>
+        </button>
+      </nav>
+
+      <div class="drawer-footer-card">
+        <div class="drawer-footer-row">
+          <span class="muted">Box / Pit Wall</span>
+          <span id="drawer-state-pill" class="status-pill">Em espera</span>
+        </div>
+        <div class="drawer-footer-row">
+          <span class="text-subtle">Salvas na sessão</span>
+          <strong class="font-mono tabular" id="drawer-saved-count">0</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT (100% viewport width, max 1360px centered) -->
+    <main class="content">
+      <!-- TAB 1: VISÃO GERAL -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <div class="kpi-grid" id="kpi-grid"></div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Progresso por Categoria</h2>
+              <span class="card-header-sub">Circuitos concluídos</span>
+            </div>
+            <div id="category-progress" class="progress-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Progresso por Pulseira / Região</h2>
+              <span class="card-header-sub">Festival</span>
+            </div>
+            <div id="wristband-progress" class="progress-list"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Garagem — Mais Utilizados</h2>
+              <span class="card-header-sub">Desempenho por carro</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table-fixed">
+                <colgroup>
+                  <col style="width:42%" />
+                  <col style="width:20%" />
+                  <col style="width:13%" />
+                  <col style="width:12%" />
+                  <col style="width:13%" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>Carro</th>
+                    <th>Classe</th>
+                    <th class="text-right">Corr.</th>
+                    <th class="text-right">Vit.</th>
+                    <th class="text-right">Média</th>
+                  </tr>
+                </thead>
+                <tbody id="cars-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Sessões Recentes</h2>
+              <span class="card-header-sub">Histórico de captura</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table-fixed">
+                <colgroup>
+                  <col style="width:12%" />
+                  <col style="width:21%" />
+                  <col style="width:27%" />
+                  <col style="width:18%" />
+                  <col style="width:22%" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Tipo</th>
+                    <th>Modo</th>
+                    <th>Duração</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="runs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BOX / PIT WALL -->
+      <section id="tab-monitor" class="tab-panel">
+        <div class="monitor-grid">
+          <div class="panel-card monitor-controls" id="monitor-control-card">
+            <div class="card-header" style="margin-bottom:0">
+              <h2>Controle de Captura</h2>
+              <span id="monitor-state-badge" class="status-pill">Em espera</span>
+            </div>
+
+            <div class="field">
+              <label>Modo de leitura</label>
+              <div class="segmented" role="group" aria-label="Modo de leitura">
+                <button type="button" class="segmented-btn active" data-mon-mode="rapidocr">Leitura Rápida</button>
+                <button type="button" class="segmented-btn" data-mon-mode="easyocr">Alta Precisão</button>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" id="btn-mon-start" class="btn btn-primary">
+                <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                Iniciar Captura
+              </button>
+              <button type="button" id="btn-mon-stop" class="btn btn-danger" disabled>
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+                Parar
+              </button>
+            </div>
+
+            <button type="button" id="btn-mon-snapshot" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/></svg>
+              Capturar Tela Agora
+            </button>
+
+            <div class="monitor-stats-strip">
+              <div class="mini-stat">
+                <div class="mini-stat-label">Corridas salvas</div>
+                <div class="mini-stat-value tabular" id="mon-saved">0</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-label">Quadros analisados</div>
+                <div class="mini-stat-value tabular" id="mon-frames">0</div>
+              </div>
+            </div>
+
+            <details class="advanced-settings">
+              <summary>Ajustes avançados</summary>
+              <div class="advanced-body">
+                <div class="field">
+                  <label for="mon-window-title">Janela do jogo</label>
+                  <input id="mon-window-title" type="text" value="Xbox" placeholder="Ex.: Xbox ou Edge" />
+                </div>
+
+                <div class="field">
+                  <label for="mon-threshold">
+                    Sensibilidade de detecção (<span id="mon-threshold-val" class="font-mono">55%</span>)
+                  </label>
+                  <input id="mon-threshold" type="range" min="0.35" max="0.90" step="0.01" value="0.55" />
+                </div>
+
+                <label class="checkbox-inline">
+                  <input id="mon-use-graph" type="checkbox" checked />
+                  Ativar correção automática de leitura
+                </label>
+              </div>
+            </details>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Visualização da Tela</h2>
+              <span class="card-header-sub" id="mon-preview-meta">Aguardando captura</span>
+            </div>
+            <div class="preview-frame-box">
+              <img id="mon-preview-img" alt="Visualização da janela do jogo" style="display:none" />
+              <div id="mon-preview-empty" class="canvas-empty">
+                Clique em <strong>Iniciar Captura</strong> para acompanhar o jogo em segundo plano ou em <strong>Capturar Tela Agora</strong> para analisar o quadro atual.
+              </div>
+            </div>
+
+            <div class="match-meter">
+              <div class="match-meter-head">
+                <span>Detecção da tela final</span>
+                <span class="font-mono tabular"><strong id="mon-score-val">0%</strong> / meta <span id="mon-score-thr">55%</span></span>
+              </div>
+              <div class="match-track">
+                <div class="match-fill" id="mon-score-fill" style="width:0%"></div>
+                <div class="match-threshold-marker" id="mon-score-marker" style="left:55%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Atividades da Sessão</h2>
+              <span class="card-header-sub">Em tempo real</span>
+            </div>
+            <div id="mon-activity-feed" class="activity-feed">
+              <div class="activity-item">
+                <span class="activity-icon level-info" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="8" r="0.7" fill="currentColor"/></svg>
+                </span>
+                <span class="activity-msg muted">Tudo pronto. Inicie a captura quando estiver na pista.</span>
+                <span class="activity-time">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Última Corrida Registrada</h2>
+              <span class="card-header-sub">Nesta sessão</span>
+            </div>
+            <div id="mon-last-record" class="muted">Nenhuma corrida registrada nesta sessão ainda.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CIRCUITOS -->
+      <section id="tab-tracks" class="tab-panel">
+        <div class="toolbar">
+          <div class="filters">
+            <input id="track-search" type="search" placeholder="Buscar circuito..." />
+            <select id="track-category-filter"><option value="">Todas as categorias</option></select>
+            <select id="track-status-filter">
+              <option value="all">Todos os status</option>
+              <option value="won">Vencidas</option>
+              <option value="completed">Concluídas</option>
+              <option value="unlocked">Desbloqueadas</option>
+              <option value="locked">Bloqueadas</option>
+            </select>
+          </div>
+          <button type="button" id="btn-new-track" class="btn btn-primary">+ Novo Circuito</button>
+        </div>
+
+        <div id="tracks-grid" class="tracks-grid"></div>
+      </section>
+
+      <!-- TAB 4: HISTÓRICO -->
+      <section id="tab-races" class="tab-panel">
+        <div class="toolbar">
+          <div class="filters">
+            <select id="race-source-filter">
+              <option value="live">Corridas Reais</option>
+              <option value="simulation">Simulações</option>
+            </select>
+            <input id="race-search" type="search" placeholder="Buscar circuito ou carro..." />
+            <label class="checkbox-inline">
+              <input id="race-only-pending" type="checkbox" />
+              Somente pendentes
+            </label>
+          </div>
+          <span id="races-count" class="card-header-sub"></span>
+        </div>
+
+        <div class="panel-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Circuito</th>
+                  <th>Pos.</th>
+                  <th>Carro</th>
+                  <th>Classe / PI</th>
+                  <th>Tempo</th>
+                  <th>Média</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="races-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ANÁLISE DE CAPTURA -->
+      <section id="tab-inspector" class="tab-panel">
+        <div class="panel-card" id="inspector-control-card">
+          <div class="inspector-controls-grid">
+            <div class="field">
+              <label for="inspector-image-select">Captura salva</label>
+              <select id="inspector-image-select"></select>
+            </div>
+
+            <div class="field">
+              <label for="inspector-file-upload">Ou enviar imagem</label>
+              <div id="inspector-dropzone">
+                <input id="inspector-file-upload" type="file" accept="image/*" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="inspector-provider">Modo de análise</label>
+              <select id="inspector-provider">
+                <option value="rapidocr">Leitura Rápida</option>
+                <option value="easyocr">Alta Precisão</option>
+                <option value="both">Comparar Modos</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <button type="button" id="btn-run-inspector" class="btn btn-primary" style="height:62px">
+                Analisar Captura
+              </button>
+            </div>
+          </div>
+
+          <div class="roi-toggles">
+            <label><input type="checkbox" id="toggle-anchor" checked /> <span class="roi-dot anchor"></span> Cabeçalho</label>
+            <label><input type="checkbox" id="toggle-track" checked /> <span class="roi-dot track"></span> Circuito</label>
+            <label><input type="checkbox" id="toggle-table" checked /> <span class="roi-dot table"></span> Classificação</label>
+            <label><input type="checkbox" id="toggle-player" checked /> <span class="roi-dot player"></span> Linha do piloto</label>
+            <span id="inspector-meta" class="inspector-meta-right"></span>
+          </div>
+        </div>
+
+        <div class="inspector-layout">
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Prévia da Captura</h2>
+              <span id="canvas-dims" class="card-header-sub font-mono"></span>
+            </div>
+            <div class="canvas-stage" id="roi-stage">
+              <canvas id="roi-canvas" style="display:none"></canvas>
+              <div id="canvas-empty" class="canvas-empty">
+                Selecione uma captura na lista acima ou <strong>arraste uma imagem aqui</strong> para visualizar a prévia imediatamente.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Dados Identificados</h2>
+              <span class="card-header-sub">Resultado da leitura</span>
+            </div>
+            <div id="inspector-results">
+              <p class="muted">Escolha uma imagem e clique em <strong>Analisar Captura</strong> para ler os dados da corrida.</p>
+            </div>
+          </div>
+        </div>
+
+        <details class="panel-card sim-card">
+          <summary>
+            <div>
+              <h2 style="font-size:15px">Testes em Lote</h2>
+              <span class="card-header-sub">Executa uma verificação completa em base separada, sem afetar suas corridas reais</span>
+            </div>
+            <span class="card-header-sub">Expandir</span>
+          </summary>
+          <div class="sim-body">
+            <div class="toolbar">
+              <span id="sim-status" class="muted"></span>
+              <div class="sim-controls">
+                <select id="sim-provider">
+                  <option value="rapidocr">Leitura Rápida</option>
+                  <option value="easyocr">Alta Precisão</option>
+                </select>
+                <button type="button" id="btn-run-sim" class="btn btn-secondary">Executar Teste</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table-fixed">
+                <colgroup>
+                  <col style="width:11%" />
+                  <col style="width:23%" />
+                  <col style="width:17%" />
+                  <col style="width:13%" />
+                  <col style="width:12%" />
+                  <col style="width:12%" />
+                  <col style="width:12%" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Modo</th>
+                    <th>Status</th>
+                    <th>Duração</th>
+                    <th>Imagens</th>
+                    <th>Válidas</th>
+                    <th>Confiança</th>
+                  </tr>
+                </thead>
+                <tbody id="sim-runs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT TRACK -->
+  <div id="track-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="track-modal-title">
+    <div class="modal-backdrop" id="track-modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="track-modal-title">Novo Circuito</h3>
+        <button type="button" class="icon-btn" id="track-modal-close" aria-label="Fechar">&times;</button>
+      </div>
+      <form id="track-form" class="modal-body">
+        <input type="hidden" id="tf-mode" value="create" />
+        <input type="hidden" id="tf-slug" value="" />
+
+        <div class="field">
+          <label for="tf-name">Nome do circuito *</label>
+          <input id="tf-name" type="text" required placeholder="Ex.: Circuito de Daikoku" />
+        </div>
+
+        <div class="grid-2-tight">
+          <div class="field">
+            <label for="tf-race-type-select">Categoria</label>
+            <select id="tf-race-type-select">
+              <option value="Corrida de Estrada">Corrida de Estrada</option>
+              <option value="Corrida de Terra">Corrida de Terra</option>
+              <option value="Corrida de Cross Country">Corrida de Cross Country</option>
+              <option value="Touge e Corrida de Rua">Touge e Corrida de Rua</option>
+              <option value="Evento de Pulseira">Evento de Pulseira</option>
+              <option value="__custom__">+ Nova categoria...</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tf-wristband">Pulseira / Região</label>
+            <input id="tf-wristband" type="text" placeholder="Ex.: Pulseira Azul" />
+          </div>
+        </div>
+
+        <div class="field hidden" id="tf-race-type-custom-wrap">
+          <label for="tf-race-type-custom">Nome da nova categoria</label>
+          <input id="tf-race-type-custom" type="text" placeholder="Ex.: Evento Especial" />
+        </div>
+
+        <div class="field">
+          <label for="tf-distance">Distância (km)</label>
+          <input id="tf-distance" type="number" step="0.1" min="0" placeholder="Ex.: 4.4" />
+        </div>
+
+        <div class="field">
+          <label for="tf-layout-file">Imagem do traçado (opcional)</label>
+          <div id="tf-layout-dropzone">
+            <input id="tf-layout-file" type="file" accept="image/*" />
+          </div>
+        </div>
+
+        <div class="checks-row">
+          <label><input id="tf-unlocked" type="checkbox" checked /> Desbloqueado</label>
+          <label><input id="tf-completed" type="checkbox" /> Concluído</label>
+          <label><input id="tf-won" type="checkbox" /> Vencido (1º lugar)</label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="track-modal-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Circuito</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SCREENSHOT PREVIEW -->
+  <div id="shot-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shot-modal-title">
+    <div class="modal-backdrop" id="shot-modal-backdrop"></div>
+    <div class="modal-dialog modal-wide">
+      <div class="modal-header">
+        <h3 id="shot-modal-title">Captura da Corrida</h3>
+        <button type="button" class="icon-btn" id="shot-modal-close" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <img id="shot-modal-img" class="shot-preview" src="" alt="Captura da corrida" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

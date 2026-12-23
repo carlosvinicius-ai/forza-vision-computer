@@ -1,7 +1,7 @@
 # 01 — Reconhecimento e Análise Geométrica de Traçados (OpenCV)
 
 ## 1. Objetivo
-Utilizar os traçados já recortados em `images/tracks/` (atualmente 26 circuitos) para:
+Utilizar os traçados já recortados em `images/tracks/` (atualmente 31 circuitos/eventos com imagem) para:
 1. **Identificar uma pista apenas pela forma do desenho** (sem depender de OCR de texto).
 2. **Extrair características geométricas automáticas** de cada pista: tipo de percurso (circuito fechado vs. sprint ponto-a-ponto), sinuosidade, quantidade aproximada de curvas e razão de aspecto.
 
@@ -51,5 +51,5 @@ flowchart LR
 
 ## 6. Próximos Passos
 1. Criar protótipo de segmentação HSV e inspecionar máscaras geradas em `artifacts/debug/`.
-2. Gerar tabela de descritores de Hu para as 26 pistas e rodar benchmark sintético com transformações afins.
+2. Gerar tabela de descritores de Hu para os 31 traçados atuais e rodar benchmark sintético com transformações afins.
 3. Comparar resultados com a futura abordagem em PyTorch ([06 — Rede Siamesa](06_dl_rede_siamesa_tracados.md)).
