@@ -2,18 +2,53 @@
 
 from __future__ import annotations
 
+import ctypes
+import sys
+
 import cv2
 import numpy as np
 import pygetwindow as gw
 from PIL import ImageGrab
 
+_DPI_AWARENESS_INITIALIZED = False
+
+
+def enable_windows_dpi_awareness() -> bool:
+    """Enable per-monitor DPI awareness on Windows to prevent 125%/150% capture cropping."""
+    global _DPI_AWARENESS_INITIALIZED
+    if _DPI_AWARENESS_INITIALIZED:
+        return True
+    if sys.platform != "win32":
+        return False
+
+    try:
+        shcore = ctypes.windll.shcore
+        # PROCESS_PER_MONITOR_DPI_AWARE = 2
+        result = shcore.SetProcessDpiAwareness(2)
+        if result == 0:
+            _DPI_AWARENESS_INITIALIZED = True
+            return True
+    except Exception:
+        pass
+
+    try:
+        user32 = ctypes.windll.user32
+        if user32.SetProcessDPIAware():
+            _DPI_AWARENESS_INITIALIZED = True
+            return True
+    except Exception:
+        pass
+
+    return False
+
 
 class WindowCapture:
-    """Captures a target Windows application window, handling UWP focus/cloaking."""
+    """Captures a target Windows application window, handling UWP focus/cloaking and DPI scaling."""
 
     def __init__(self, window_title: str = "Xbox") -> None:
         self.window_title = window_title
         self.last_logged_window: str | None = None
+        enable_windows_dpi_awareness()
 
     def get_window_rect(self) -> tuple[int, int, int, int] | None:
         """Locate the best matching window and return (left, top, right, bottom)."""

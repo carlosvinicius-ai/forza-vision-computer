@@ -10,7 +10,10 @@ from src.core.storage import ArtifactStorage
 from src.experiments.forza_telemetry.entities import TelemetryRecord
 from src.experiments.forza_telemetry.parser import ForzaTelemetryParser
 from src.experiments.forza_telemetry.track_matcher import TrackMatcher
+from src.models.detectors.player_row_detector import PlayerRowDetector
 from src.persistence.repositories import DatasetRepository, TelemetryRepository, TrackRepository
+
+DEFAULT_TABLE_HEIGHT_MULTIPLIER = 14.2
 
 
 class ForzaTelemetryPipeline:
@@ -38,6 +41,10 @@ class ForzaTelemetryPipeline:
         debug_dir: str = "artifacts/debug",
         save_debug_images: bool = True,
         stabilization_seconds: float = 2.0,
+        use_extraction_graph: bool = False,
+        table_height_multiplier: float = DEFAULT_TABLE_HEIGHT_MULTIPLIER,
+        max_extraction_retries: int = 0,
+        player_row_detector: PlayerRowDetector | None = None,
     ) -> None:
         self.run_id = run_id
         self.source_type = source_type
@@ -59,36 +66,46 @@ class ForzaTelemetryPipeline:
         self.debug_dir = debug_dir
         self.save_debug_images = save_debug_images
         self.stabilization_seconds = stabilization_seconds
+        self.use_extraction_graph = use_extraction_graph
+        self.table_height_multiplier = table_height_multiplier
+        self.max_extraction_retries = max_extraction_retries
+        self.player_row_detector = player_row_detector
+
+        self.extraction_graph: Any = None
+        if self.use_extraction_graph:
+            from src.experiments.forza_agent_graph.graph import ForzaExtractionGraph
+
+            self.extraction_graph = ForzaExtractionGraph(
+                detector_service=self.detector_service,
+                ocr_service=self.ocr_service,
+                preprocessor=self.preprocessor,
+                parser=self.parser,
+                player_row_detector=self.player_row_detector or PlayerRowDetector(),
+                track_matcher=self.track_matcher,
+                table_height_multiplier=self.table_height_multiplier,
+                max_retries=self.max_extraction_retries,
+            )
 
     @staticmethod
-    def _crop_rois(frame: Any, anchor: tuple[int, int, int, int]) -> tuple[Any, Any]:
+    def _crop_rois(
+        frame: Any,
+        anchor: tuple[int, int, int, int],
+        table_height_multiplier: float = DEFAULT_TABLE_HEIGHT_MULTIPLIER,
+    ) -> tuple[Any, Any]:
         """Compute proportional track and leaderboard ROIs relative to the header anchor."""
-        x, y, w, h = anchor
-        h_frame, w_frame, _ = frame.shape
+        from src.experiments.forza_agent_graph.graph import ForzaExtractionGraph
 
-        x_track = max(0, int(x - w * 0.08))
-        y_track = max(0, int(y - h * 2.2))
-        w_track = int(w * 0.85)
-        h_track = int(h * 2.0)
-
-        x_track = min(x_track, w_frame - 1)
-        y_track = min(y_track, h_frame - 1)
-        w_track = min(w_track, w_frame - x_track)
-        h_track = min(h_track, h_frame - y_track)
-        track_roi = frame[y_track : y_track + h_track, x_track : x_track + w_track]
-
-        x_table = max(0, int(x - w * 0.12))
-        y_table = int(y + h * 0.9)
-        w_table = int(w * 1.25)
-        h_table = int(h * 13.0)
-
-        x_table = min(x_table, w_frame - 1)
-        y_table = min(y_table, h_frame - 1)
-        w_table = min(w_table, w_frame - x_table)
-        h_table = min(h_table, h_frame - y_table)
-        table_roi = frame[y_table : y_table + h_table, x_table : x_table + w_table]
-
-        return track_roi, table_roi
+        rois = ForzaExtractionGraph.compute_rois(
+            frame,
+            anchor,
+            table_height_multiplier=table_height_multiplier,
+        )
+        xt, yt, wt, ht = rois.track_roi
+        xtab, ytab, wtab, htab = rois.table_roi
+        return (
+            frame[yt : yt + ht, xt : xt + wt],
+            frame[ytab : ytab + htab, xtab : xtab + wtab],
+        )
 
     def execute_step(self, frame: Any) -> bool:
         """Process a single frame; returns True if valid telemetry was extracted and persisted."""
@@ -106,32 +123,56 @@ class ForzaTelemetryPipeline:
             self.detector_service.report_ocr_status(success=False)
             return False
 
-        _, _, max_loc, t_shape = self.detector_service.detect_by_template(fresh_frame)
-        if max_loc is not None and t_shape is not None:
-            active_anchor = (max_loc[0], max_loc[1], t_shape[1], t_shape[0])
+        if self.extraction_graph is not None:
+            graph_result = self.extraction_graph.run(fresh_frame, anchor_override=anchor)
+            if self.save_debug_images and graph_result.track_bin is not None and graph_result.table_bin is not None:
+                self.storage.save_debug_images(
+                    {
+                        "temp_track_bin.png": graph_result.track_bin,
+                        "temp_table_bin.png": graph_result.table_bin,
+                    },
+                    debug_dir=self.debug_dir,
+                )
+            print(
+                f"[Grafo] Concluído em {graph_result.total_duration_ms:.1f} ms | "
+                f"Tentativas: {graph_result.attempts} | Fallback: {graph_result.used_fallback}"
+            )
+            telemetry_data = graph_result.telemetry_data
+            track_roi = graph_result.track_crop
+            table_roi = graph_result.table_crop
+            tempo_valido = graph_result.is_valid
         else:
-            active_anchor = anchor
+            _, _, max_loc, t_shape = self.detector_service.detect_by_template(fresh_frame)
+            if max_loc is not None and t_shape is not None:
+                active_anchor = (max_loc[0], max_loc[1], t_shape[1], t_shape[0])
+            else:
+                active_anchor = anchor
 
-        track_roi, table_roi = self._crop_rois(fresh_frame, active_anchor)
-
-        track_bin = self.preprocessor.preprocess(track_roi)
-        table_bin = self.preprocessor.preprocess(table_roi)
-
-        if self.save_debug_images:
-            self.storage.save_debug_images(
-                {"temp_track_bin.png": track_bin, "temp_table_bin.png": table_bin},
-                debug_dir=self.debug_dir,
+            track_roi, table_roi = self._crop_rois(
+                fresh_frame,
+                active_anchor,
+                table_height_multiplier=self.table_height_multiplier,
             )
 
-        print("[OCR] Extraindo texto da Pista...")
-        track_texts = self.ocr_service.extract_text(track_bin)
+            track_bin = self.preprocessor.preprocess(track_roi)
+            table_bin = self.preprocessor.preprocess(table_roi)
 
-        print("[OCR] Extraindo texto da Tabela de Classificação...")
-        table_texts = self.ocr_service.extract_text(table_bin)
-        print(f"[OCR] Sucesso! Linhas lidas: {len(track_texts) + len(table_texts)}")
+            if self.save_debug_images:
+                self.storage.save_debug_images(
+                    {"temp_track_bin.png": track_bin, "temp_table_bin.png": table_bin},
+                    debug_dir=self.debug_dir,
+                )
 
-        telemetry_data = self.parser.parse(track_texts, table_texts)
-        tempo_valido = telemetry_data.get("tempo") not in (None, "N/A", "--:--.---", "")
+            print("[OCR] Extraindo texto da Pista...")
+            track_texts = self.ocr_service.extract_text(track_bin)
+
+            print("[OCR] Extraindo texto da Tabela de Classificação...")
+            table_texts = self.ocr_service.extract_text(table_bin)
+            print(f"[OCR] Sucesso! Linhas lidas: {len(track_texts) + len(table_texts)}")
+
+            telemetry_data = self.parser.parse(track_texts, table_texts)
+            tempo_valido = telemetry_data.get("tempo") not in (None, "N/A", "--:--.---", "")
+
         if not tempo_valido:
             print(f"[Aviso] Telemetria sem tempo válido (Tempo lido: {telemetry_data.get('tempo')}). Recusando registro.")
             self.detector_service.report_ocr_status(success=False)

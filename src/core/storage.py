@@ -36,7 +36,7 @@ class ArtifactStorage:
             target_dir = self.workspace_root / target_dir
         target_dir.mkdir(parents=True, exist_ok=True)
 
-        stamp = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
+        stamp = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         filepath = target_dir / f"{prefix}_{stamp}.{extension}"
         cv2.imwrite(str(filepath), frame)
         return self._to_portable_path(filepath)

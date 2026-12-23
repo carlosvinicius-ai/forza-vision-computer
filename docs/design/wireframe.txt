@@ -1,0 +1,122 @@
+================================================================================
+  APEX TELEMETRY — Arquitetura Visual & Wireframe (img-to-html methodology)
+  Versao 2.0 • Produto automotivo minimalista (zero jargao dev/IA)
+================================================================================
+
+VIEW 0: LANDING PAGE EDITORIAL (#view-landing — inspirada em Kora 3D)
+--------------------------------------------------------------------------------
++------------------------------------------------------------------------------+
+| [SVG] APEX TELEMETRY                     [Box / Pit Wall]  [Entrar no Painel]|
++------------------------------------------------------------------------------+
+|                                                                              |
+|  TELEMETRIA AUTOMOTIVA DE PRECISAO         +------------------------------+  |
+|                                            |  <canvas id="hero-3d-canvas">|  |
+|  Cada corrida registrada.                  |   .  o----.                  |  |
+|  Cada milesimo no seu controle.            |  /         \  (isometrico)   |  |
+|                                            |  '---*-----'  [ponto vivo]   |  |
+|  Acompanhe resultados, circuitos e         |                              |  |
+|  capturas automaticamente em um painel     |  SETOR 02 • TELEMETRIA ATIVA |  |
+|  limpo feito para quem pilota.             +------------------------------+  |
+|                                                                              |
+|  [ Entrar no Painel ]  [ Abrir Box / Pit Wall ]                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+|  [ 30 ] Corridas  | [ 66.7% ] Aproveitamento | [ 52 ] Circuitos | [ 19 ] Car.|
++------------------------------------------------------------------------------+
+|  O QUE O APEX FAZ POR VOCE                                                   |
+|  +------------------------+ +------------------------+ +-------------------+ |
+|  | Box / Pit Wall         | | Catalogo de Circuitos  | | Analise Captura   | |
+|  | Captura automatica     | | Tracados, pulseiras e  | | Arraste prints e  | |
+|  | ao final da corrida.   | | vitorias organizados.  | | valide em seg.    | |
+|  +------------------------+ +------------------------+ +-------------------+ |
++------------------------------------------------------------------------------+
+
+
+VIEW 1: APP SHELL (#view-app — Topbar 60px + Menu Hamburguer Slide-Over)
+--------------------------------------------------------------------------------
++------------------------------------------------------------------------------+
+| [=] [SVG] APEX TELEMETRY  |  Visao Geral                   (*) Box em espera |
++------------------------------------------------------------------------------+
+|  [MENU DRAWER — #nav-drawer] (abre por cima via clique no [=], Escape/fundo) |
+|  +------------------------+                                                  |
+|  | APEX TELEMETRY     [x] |   CONTEUDO EM 100% DA LARGURA (max 1360px)       |
+|  |------------------------|   Sem barra lateral fixa -> zero scroll horiz.   |
+|  |  Inicio                |                                                  |
+|  |  Visao Geral       [*] |                                                  |
+|  |  Box / Pit Wall    (.) |                                                  |
+|  |  Circuitos             |                                                  |
+|  |  Historico             |                                                  |
+|  |  Analise de Captura    |                                                  |
+|  |------------------------|                                                  |
+|  |  Box / Pit Wall        |                                                  |
+|  |  Em espera • 0 salvas  |                                                  |
+|  +------------------------+                                                  |
++------------------------------------------------------------------------------+
+
+
+TELA A: VISAO GERAL (#tab-dashboard)
+--------------------------------------------------------------------------------
++------------+ +------------+ +------------+ +------------+ +------------------+
+| Corridas   | | Vitorias   | | Circuitos  | | Garagem    | | Pendencias       |
++------------+ +------------+ +------------+ +------------+ +------------------+
++------------------------------------+ +---------------------------------------+
+| Progresso por Categoria            | | Progresso por Pulseira / Regiao       |
++------------------------------------+ +---------------------------------------+
++------------------------------------+ +---------------------------------------+
+| Garagem — Carros Mais Usados       | | Sessoes Recentes (table-layout fixed) |
+| Carro | Classe/PI | Corr | Vit | M | | Sessao | Tipo | Modo | Duracao | St.  |
++------------------------------------+ +---------------------------------------+
+
+
+TELA B: BOX / PIT WALL (#tab-monitor)
+--------------------------------------------------------------------------------
++----------------------------------+ +-----------------------------------------+
+| Controle de Captura    [STATUS]  | | Visualizacao da Tela                    |
+| Modo: [ Leitura Rapida | Alta P] | | +-------------------------------------+ |
+| [ Iniciar Captura ] [ Parar ]    | | |   Preview ao vivo da janela         | |
+| [ Capturar Tela Agora ]          | | +-------------------------------------+ |
+| Salvas: 0   Quadros: 0           | | Deteccao da tela final [====|-----]     |
+| > Ajustes avancados (fechado)    | +-----------------------------------------+
++----------------------------------+
++----------------------------------+ +-----------------------------------------+
+| Atividades da Sessao             | | Ultima Corrida Registrada               |
+| (ok) Captura iniciada   14:20:01 | | Circuito • Carro • Tempo • Posicao      |
+| (!)  Tela detectada     14:23:12 | |                                         |
++----------------------------------+ +-----------------------------------------+
+
+
+TELA C: CIRCUITOS (#tab-tracks) & MODAL NOVA/EDITAR PISTA (#track-modal)
+--------------------------------------------------------------------------------
+| [Buscar...] [CustomSelect Categoria] [CustomSelect Status]  [+ Novo Circuito]|
+| +------------------+ +------------------+ +------------------+ +-----------+ |
+| | [Thumb tracado]  | | [Thumb tracado]  | | [Thumb tracado]  | | ...       | |
+| | Nome      [WIN]  | | Nome       [OK]  | | Nome     [OPEN]  | |           | |
+| | Categoria        | | Categoria        | | Categoria        | |           | |
+| | Pulseira • km    | | Pulseira • km    | | Pulseira • km    | |           | |
+| |         [Editar] | |         [Editar] | |         [Editar] | |           | |
+| +------------------+ +------------------+ +------------------+ +-----------+ |
+|                                                                              |
+| Modal Nova/Editar Pista: Nome | Categoria (CustomSelect + Nova...) |         |
+| Pulseira | Distancia | Upload de Tracado (FileDropzone + preview atual)      |
+
+
+TELA D: HISTORICO (#tab-races)
+--------------------------------------------------------------------------------
+| [CustomSelect Origem] [Buscar...] [ ] Somente pendentes       30 registros   |
+| Data | Circuito | Pos. | Carro | Classe/PI | Tempo | Media | Acao            |
+| (pendentes exibem CustomSelect compacto + botao Vincular)                    |
+
+
+TELA E: ANALISE DE CAPTURA (#tab-inspector)
+--------------------------------------------------------------------------------
+| [CustomSelect Captura Salva] [FileDropzone Arraste/Clique]                   |
+| [CustomSelect Modo]          [ Analisar Captura ]                            |
+| [x] Cabecalho [x] Circuito [x] Classificacao [x] Linha do Piloto             |
++----------------------------------------+ +-----------------------------------+
+| Palco do Canvas (#roi-stage)           | | Telemetria Extraida               |
+| Auto-preview imediato ao selecionar    | | Etapas da Analise (ChainOfThought)|
+| Aceita arrastar imagem direto aqui     | |  v Localizacao do placar   12 ms  |
+|                                        | |  v Linha do piloto         48 ms  |
++----------------------------------------+ +-----------------------------------+
+| Testes em Lote (base isolada) — recolhivel / compacto                        |
++------------------------------------------------------------------------------+

@@ -6,9 +6,9 @@ Explorar os dados relacionais já consolidados em `artifacts/db/cv_lab.sqlite` (
 ---
 
 ## 2. Dados e Cruzamentos Disponíveis Hoje
-- **22 corridas válidas** 100% vinculadas a `tracks.id`.
-- **49 pistas** com `race_type`, `wristband` (pulseira/região), `distance_km`, `is_unlocked`, `completed` e `won`.
-- **16 carros distintos** com `car_class` e `pi`.
+- **30 corridas válidas** 100% vinculadas a `tracks.id` (**20 vitórias / 66,7%**, **22 pódios**, **0 pendências**).
+- **52 circuitos/eventos** em **6 categorias** com `race_type`, `wristband` (pulseira/região), `distance_km`, `is_unlocked`, `completed`, `won` (**34 concluídos**, **26 vencidos**, **31 com imagem de traçado**).
+- **19 carros distintos** com `car_class` e `pi`.
 
 ---
 
@@ -27,8 +27,8 @@ Explorar os dados relacionais já consolidados em `artifacts/db/cv_lab.sqlite` (
 ---
 
 ## 4. Onde encaixar na arquitetura
-- **Módulo de consultas analíticas:** `src/experiments/telemetry_analytics/queries.py` (consultas SQL somente-leitura parametrizadas).
-- **Relatório CLI / Exportação Markdown:** `src/experiments/telemetry_analytics/report.py` gerando resumo no terminal ou relatório em `artifacts/reports/`.
+- **Camada analítica já implementada:** `src/persistence/analytics.py` (`TelemetryAnalyticsRepository`, consultas SQL somente-leitura parametrizadas que alimentam o painel **APEX TELEMETRY** em `/api/dashboard` e `/api/races`, incluindo velocidade média estimada e progresso por categoria/pulseira).
+- **Próximo passo opcional (CLI / Relatório Markdown):** `src/experiments/telemetry_analytics/report.py` gerando resumo exportável em `artifacts/reports/`.
 
 ---
 
