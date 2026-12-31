@@ -57,8 +57,8 @@ python -m venv .venv
 
 ## Como Executar
 
-### 1. APEX TELEMETRY — Dashboard Web, Box / Pit Wall & Análise de Captura (FastAPI)
-Sobe a aplicação **APEX TELEMETRY** com **Tela Inicial editorial**, **Menu Hambúrguer deslizante** e **5 seções** (Visão Geral, **Box / Pit Wall** com controles limpos e timeline de atividades em tempo real, Circuitos com filtros customizados e upload drag-and-drop, Histórico & Pendências e Análise de Captura com auto-prévia instantânea e etapas recolhíveis):
+### 1. APEX TELEMETRY — Dashboard Web, Box / Pit Wall, Garagem & Análise de Captura (FastAPI)
+Sobe a aplicação **APEX TELEMETRY** com **Tela Inicial editorial**, **Menu Hambúrguer deslizante** e **6 seções** (Visão Geral, **Box / Pit Wall** com detector multi-estágio + pontuação de acerto/erro e hard negative mining, Circuitos, **Garagem** com fotos/estatísticas/rank/unificação de duplicatas, Histórico com edição completa e velocidade real por voltas em circuitos, e Análise de Captura):
 ```powershell
 .\.venv\Scripts\python.exe run_web.py
 ```

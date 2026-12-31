@@ -11,6 +11,40 @@ from src.persistence.repositories import TrackRepository
 
 INVALID_RAW_TRACKS = {"", "desconhecido", "n/a", "unknown"}
 
+GENERIC_TRACK_PREFIXES = (
+    "circuito cross country de ",
+    "circuito cross country no ",
+    "circuito cross country da ",
+    "cross country de ",
+    "cross country no ",
+    "cross country da ",
+    "corrida mista de ",
+    "corrida mista do ",
+    "corrida mista da ",
+    "circuito de ",
+    "circuito da ",
+    "circuito do ",
+    "sprint de ",
+    "sprint da ",
+    "sprint do ",
+    "trilha de ",
+    "trilha da ",
+    "trilha do ",
+    "investida de ",
+    "investida do ",
+    "investida da ",
+    "perseguicao de ",
+    "perseguicao no ",
+    "perseguicao na ",
+)
+
+
+def _split_generic_prefix(norm: str) -> tuple[str, str]:
+    for prefix in GENERIC_TRACK_PREFIXES:
+        if norm.startswith(prefix):
+            return prefix.strip(), norm[len(prefix) :].strip()
+    return "", norm
+
 
 def normalize_track_text(text: str) -> str:
     """Normalize track text by stripping accents, lowercasing, and collapsing punctuation."""
@@ -94,9 +128,17 @@ class TrackMatcher:
 
         best_ratio = 0.0
         best_track: dict | None = None
+        norm_prefix, norm_core = _split_generic_prefix(norm)
         candidates = list(self._canonical_map.items()) + list(self._alias_map.items())
         for candidate_norm, track in candidates:
-            ratio = difflib.SequenceMatcher(None, norm, candidate_norm).ratio()
+            full_ratio = difflib.SequenceMatcher(None, norm, candidate_norm).ratio()
+            cand_prefix, cand_core = _split_generic_prefix(candidate_norm)
+            if norm_prefix and norm_prefix == cand_prefix and norm_core and cand_core:
+                core_ratio = difflib.SequenceMatcher(None, norm_core, cand_core).ratio()
+                # Avoid false matches between tracks that only share "Circuito de ..."
+                ratio = min(full_ratio, core_ratio)
+            else:
+                ratio = full_ratio
             if ratio > best_ratio:
                 best_ratio = ratio
                 best_track = track

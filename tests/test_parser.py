@@ -2,7 +2,10 @@
 
 import unittest
 
-from src.experiments.forza_telemetry.parser import ForzaTelemetryParser
+from src.experiments.forza_telemetry.parser import (
+    ForzaTelemetryParser,
+    estimate_laps_count,
+)
 
 
 class TestForzaTelemetryParser(unittest.TestCase):
@@ -91,6 +94,34 @@ class TestForzaTelemetryParser(unittest.TestCase):
         self.assertEqual(ForzaTelemetryParser.infer_class_from_pi(950), "S2")
         self.assertEqual(ForzaTelemetryParser.infer_class_from_pi(1000), "X")
         self.assertEqual(ForzaTelemetryParser.infer_class_from_pi("N/A"), "N/A")
+
+    def test_parses_best_lap_time_in_circuit_strategy_b(self) -> None:
+        track_lines = ["Circuito de Edo"]
+        table_lines = [
+            "01",
+            "CarlinCarlinhus",
+            "Toyota GR86 2022",
+            "B",
+            "556",
+            "01:43,036",
+            "05:19,052",
+            "02",
+            "RivalBot",
+            "01:43,411",
+            "05:19,494",
+        ]
+        result = self.parser.parse(track_lines, table_lines)
+        self.assertEqual(result["melhor_volta"], "01:43.036")
+        self.assertEqual(result["tempo"], "05:19.052")
+        self.assertEqual(estimate_laps_count(result["tempo"], result["melhor_volta"], "Circuito de Edo"), 3)
+
+    def test_estimate_laps_count_rules(self) -> None:
+        # 4m (240s) with 50s best lap -> floor(240/50) = 4 laps
+        self.assertEqual(estimate_laps_count("04:00.000", "00:50.000", "Circuito de Teste"), 4)
+        # Sprint without best lap -> 1
+        self.assertEqual(estimate_laps_count("02:42.496", None, "Investida de Shuto"), 1)
+        # Circuit without best lap -> None (avoid misleading 1-lap speed)
+        self.assertIsNone(estimate_laps_count("05:19.052", None, "Circuito de Edo"))
 
 
 if __name__ == "__main__":

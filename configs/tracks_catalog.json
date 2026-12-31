@@ -160,11 +160,12 @@
       "name": "Subida de Matsumi",
       "race_type": "Touge e Corrida de Rua",
       "wristband": "Região de Ohtani",
-      "distance_km": null,
+      "distance_km": 7.3,
       "is_unlocked": true,
       "completed": true,
       "won": true,
-      "aliases": []
+      "aliases": [],
+      "layout_image_path": "images/tracks/subida_de_matsumi.png"
     },
     {
       "slug": "investida_nas_docas_de_toquio",
@@ -322,11 +323,12 @@
       "name": "Perseguição de Minami",
       "race_type": "Touge e Corrida de Rua",
       "wristband": "Região de Shimanoyama",
-      "distance_km": null,
-      "is_unlocked": false,
-      "completed": false,
-      "won": false,
-      "aliases": []
+      "distance_km": 7.4,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/perseguicao_de_minami.png"
     },
     {
       "slug": "descida_do_rio",
@@ -381,11 +383,12 @@
       "name": "Corrida Mista de Taiyaki",
       "race_type": "Corrida de Terra",
       "wristband": "Pulseira Verde",
-      "distance_km": null,
-      "is_unlocked": false,
-      "completed": false,
-      "won": false,
-      "aliases": []
+      "distance_km": 3.6,
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": [],
+      "layout_image_path": "images/tracks/corrida_mista_de_taiyaki.png"
     },
     {
       "slug": "corrida_mista_de_hirosaki",
@@ -625,6 +628,66 @@
       "is_unlocked": true,
       "completed": true,
       "won": false,
+      "aliases": []
+    },
+    {
+      "slug": "circuito_de_yukumi",
+      "name": "Circuito de Yukumi",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Rosa",
+      "distance_km": 1.7,
+      "layout_image_path": "images/tracks/circuito_de_yukumi.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "circuito_de_edo",
+      "name": "Circuito de Edo",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Verde",
+      "distance_km": 3.9,
+      "layout_image_path": "images/tracks/circuito_de_edo.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "cross_country_de_takashiro",
+      "name": "Cross Country de Takashiro",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Rosa",
+      "distance_km": null,
+      "layout_image_path": null,
+      "is_unlocked": false,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "cross_country_nos_alpes_de_tateyama",
+      "name": "Cross Country nos Alpes de Tateyama",
+      "race_type": "Corrida de Cross Country",
+      "wristband": "Pulseira Roxa",
+      "distance_km": null,
+      "layout_image_path": null,
+      "is_unlocked": false,
+      "completed": true,
+      "won": true,
+      "aliases": []
+    },
+    {
+      "slug": "sprint_de_satta",
+      "name": "Sprint de Satta",
+      "race_type": "Corrida de Estrada",
+      "wristband": "Pulseira Rosa",
+      "distance_km": 8.3,
+      "layout_image_path": "images/tracks/sprint_de_satta.png",
+      "is_unlocked": true,
+      "completed": true,
+      "won": true,
       "aliases": []
     }
   ]

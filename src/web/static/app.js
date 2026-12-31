@@ -8,12 +8,15 @@ import {
   formatRunMode,
   formatRunStatus,
   formatStepName,
-} from "/static/components.js";
+} from "/static/components.js?v=2.2";
 
 const state = {
   currentView: "landing",
   currentTab: "dashboard",
   tracks: [],
+  cars: [],
+  races: [],
+  difficultyProfiles: [],
   monitorProvider: "rapidocr",
   monitorPollTimer: null,
   lastFrameTs: 0,
@@ -29,6 +32,7 @@ const TAB_TITLES = {
   dashboard: "Visão Geral",
   monitor: "Box / Pit Wall",
   tracks: "Circuitos",
+  garage: "Garagem",
   races: "Histórico",
   inspector: "Análise de Captura",
 };
@@ -112,12 +116,27 @@ function animateTicker(el, target, suffix = "", duration = 480) {
 const selects = {
   trackCategory: new CustomSelect(document.getElementById("track-category-filter"), { placeholder: "Todas as categorias" }),
   trackStatus: new CustomSelect(document.getElementById("track-status-filter")),
+  garageClass: new CustomSelect(document.getElementById("garage-class-filter")),
   raceSource: new CustomSelect(document.getElementById("race-source-filter")),
   inspectorImage: new CustomSelect(document.getElementById("inspector-image-select"), { placeholder: "Selecionar captura..." }),
   inspectorProvider: new CustomSelect(document.getElementById("inspector-provider")),
   simProvider: new CustomSelect(document.getElementById("sim-provider")),
   modalCategory: new CustomSelect(document.getElementById("tf-race-type-select")),
+  reTrack: new CustomSelect(document.getElementById("re-track-select"), { placeholder: "Selecionar circuito..." }),
+  reClass: new CustomSelect(document.getElementById("re-class-select")),
+  reDiff: new CustomSelect(document.getElementById("re-diff-select"), { placeholder: "Selecionar dificuldade..." }),
+  cfClass: new CustomSelect(document.getElementById("cf-class-select")),
+  cfMerge: new CustomSelect(document.getElementById("cf-merge-select"), { placeholder: "Selecionar carro..." }),
 };
+
+const carDropzone = new FileDropzone(
+  document.getElementById("cf-image-dropzone"),
+  document.getElementById("cf-image-file"),
+  {
+    emptyTitle: "Arraste a foto do carro",
+    emptyHint: "ou clique para selecionar do computador",
+  }
+);
 
 const inspectorDropzone = new FileDropzone(
   document.getElementById("inspector-dropzone"),
@@ -389,6 +408,9 @@ function openDrawer() {
 }
 
 function closeDrawer() {
+  if (navDrawer.contains(document.activeElement)) {
+    hamburgerBtn.focus();
+  }
   navDrawer.classList.remove("open");
   drawerBackdrop.classList.remove("open");
   navDrawer.setAttribute("aria-hidden", "true");
@@ -433,6 +455,7 @@ function switchTab(tabName) {
   if (tabName === "dashboard") loadDashboard();
   if (tabName === "monitor") refreshMonitorStatus();
   if (tabName === "tracks") loadTracks();
+  if (tabName === "garage") loadGarage();
   if (tabName === "races") loadRaces();
   if (tabName === "inspector") {
     loadInspectorImages();
@@ -471,6 +494,9 @@ document.addEventListener("keydown", (e) => {
     closeDrawer();
     document.getElementById("track-modal").classList.add("hidden");
     document.getElementById("shot-modal").classList.add("hidden");
+    document.getElementById("race-edit-modal").classList.add("hidden");
+    document.getElementById("car-detail-modal").classList.add("hidden");
+    document.getElementById("car-form-modal").classList.add("hidden");
   }
 });
 
@@ -642,6 +668,17 @@ function renderMonitorState(st) {
   document.getElementById("drawer-saved-count").textContent = st.records_saved ?? 0;
   document.getElementById("mon-saved").textContent = st.records_saved ?? 0;
   document.getElementById("mon-frames").textContent = st.frames_checked ?? 0;
+  const dm = st.detector_metrics || {};
+  const rewEl = document.getElementById("mon-reward-score");
+  if (rewEl) {
+    const scoreVal = Number(dm.reward_score ?? 0);
+    rewEl.textContent = `${scoreVal > 0 ? "+" : ""}${scoreVal.toFixed(0)}`;
+    rewEl.style.color = scoreVal > 0 ? "var(--emerald)" : scoreVal < 0 ? "var(--danger)" : "var(--text-primary)";
+  }
+  const rejEl = document.getElementById("mon-struct-rej");
+  if (rejEl) rejEl.textContent = Number(dm.structural_rejections ?? 0) + Number(dm.false_positives ?? 0);
+  const effEl = document.getElementById("mon-eff-thr");
+  if (effEl) effEl.textContent = `${Math.round(Number(dm.effective_threshold ?? st.detection_threshold ?? 0.55) * 100)}%`;
   document.getElementById("btn-mon-start").disabled = running;
   document.getElementById("btn-mon-stop").disabled = !running;
 
@@ -957,10 +994,289 @@ document.getElementById("track-form").addEventListener("submit", async (e) => {
   loadTracks();
 });
 
+// ================= GARAGEM (CARS) =================
+const CAR_PLACEHOLDER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 17h14M6 17v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6l2-5h14l2 5v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2"/><circle cx="7.5" cy="14" r="1.2"/><circle cx="16.5" cy="14" r="1.2"/></svg>`;
+
+async function loadGarage() {
+  const params = new URLSearchParams();
+  const q = document.getElementById("garage-search").value.trim();
+  const cls = document.getElementById("garage-class-filter").value;
+  const onlyDups = document.getElementById("garage-only-dups").checked;
+  if (q) params.set("q", q);
+  if (cls && cls !== "ALL") params.set("car_class", cls);
+
+  const res = await fetch(`/api/cars?${params.toString()}`);
+  if (!res.ok) return;
+  const data = await res.json();
+  state.cars = data.cars || [];
+
+  const list = onlyDups ? state.cars.filter((c) => (c.possible_duplicates || []).length > 0) : state.cars;
+  const grid = document.getElementById("garage-grid");
+  if (list.length === 0) {
+    grid.innerHTML = `<div class="panel-card muted" style="grid-column:1/-1;text-align:center;padding:36px">${onlyDups ? "Nenhuma possível duplicata encontrada!" : "Nenhum carro encontrado."}</div>`;
+    return;
+  }
+
+  grid.innerHTML = list
+    .map(
+      (c) => `
+      <button type="button" class="panel-card car-card" data-car-slug="${esc(c.slug)}">
+        <div class="car-thumb">
+          ${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.name)}" loading="lazy" />` : `<div class="car-thumb-placeholder">${CAR_PLACEHOLDER_SVG}<span>Sem foto</span></div>`}
+          <span class="car-rank-badge">#${c.usage_rank}</span>
+          ${(c.possible_duplicates || []).length > 0 ? `<span class="car-dup-dot">Duplicata?</span>` : ""}
+        </div>
+        <div class="car-body">
+          <div class="car-title-row">
+            <h3 class="car-title">${esc(c.name)}</h3>
+            <span>${classBadge(c.car_class)} <span class="muted font-mono" style="font-size:12px">${esc(c.pi ?? "")}</span></span>
+          </div>
+          <div class="car-meta-row tabular">
+            <span>${c.races} corrida${c.races === 1 ? "" : "s"} • ${c.wins} vit.</span>
+            <span class="font-mono">${c.avg_speed_kmh != null ? `${c.avg_speed_kmh} km/h` : "—"}</span>
+          </div>
+        </div>
+      </button>`
+    )
+    .join("");
+}
+
+document.getElementById("garage-grid").addEventListener("click", (e) => {
+  const card = e.target.closest("[data-car-slug]");
+  if (card) openCarDetail(card.dataset.carSlug);
+});
+document.getElementById("garage-search").addEventListener("input", loadGarage);
+document.getElementById("garage-class-filter").addEventListener("change", loadGarage);
+document.getElementById("garage-only-dups").addEventListener("change", loadGarage);
+
+function openCarDetail(slug) {
+  const c = state.cars.find((x) => x.slug === slug);
+  if (!c) return;
+  document.getElementById("car-detail-title").textContent = c.name;
+
+  const dupsHtml =
+    (c.possible_duplicates || []).length > 0
+      ? `<div class="dup-banner">
+          <span>Possível duplicata: <strong>${esc(c.possible_duplicates.map((d) => d.name).join(", "))}</strong></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-detail-merge">Unificar</button>
+        </div>`
+      : "";
+
+  const recentHtml = (c.recent_races || []).length
+    ? c.recent_races
+        .map(
+          (r) => `
+          <div class="car-recent-item">
+            <span class="cell-ellipsis"><strong>${esc(r.track || "—")}</strong></span>
+            <span class="car-recent-meta font-mono tabular">
+              <span>${r.position_int != null ? `${r.position_int}º` : "—"}</span>
+              <span>${esc(r.final_time || "—")}</span>
+              <span>${r.avg_speed_kmh != null ? `${r.avg_speed_kmh} km/h` : ""}</span>
+            </span>
+          </div>`
+        )
+        .join("")
+    : `<p class="muted" style="font-size:13px">Nenhuma corrida registrada com este carro ainda.</p>`;
+
+  document.getElementById("car-detail-body").innerHTML = `
+    <div class="car-detail-hero">
+      ${c.image_url ? `<img src="${esc(c.image_url)}" alt="${esc(c.name)}" />` : `<div class="car-thumb-placeholder">${CAR_PLACEHOLDER_SVG}<span>Adicione uma foto em Editar</span></div>`}
+      <span class="car-rank-badge">Rank #${c.usage_rank}</span>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div>
+        <div style="font-size:19px;font-weight:700" class="font-display">${esc(c.name)}</div>
+        <div class="muted" style="font-size:12.5px">${c.notes ? esc(c.notes) : "Sem observações cadastradas"}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        ${classBadge(c.car_class)}
+        <span class="font-mono" style="font-size:15px;font-weight:600">${esc(c.pi ?? "—")}</span>
+      </div>
+    </div>
+
+    ${dupsHtml}
+
+    <div class="car-stats-grid">
+      <div class="kv-item"><span class="kv-label">Corridas</span><span class="kv-value font-mono tabular">${c.races}</span></div>
+      <div class="kv-item"><span class="kv-label">Vitórias</span><span class="kv-value font-mono tabular">${c.wins} (${c.win_rate_pct}%)</span></div>
+      <div class="kv-item"><span class="kv-label">Pódios</span><span class="kv-value font-mono tabular">${c.podiums}</span></div>
+      <div class="kv-item"><span class="kv-label">Posição média</span><span class="kv-value font-mono tabular">${c.avg_position != null ? `${c.avg_position}º` : "—"}</span></div>
+      <div class="kv-item"><span class="kv-label">Velocidade média</span><span class="kv-value font-mono tabular">${c.avg_speed_kmh != null ? `${c.avg_speed_kmh} km/h` : "—"}</span></div>
+      <div class="kv-item"><span class="kv-label">Tempo em pista</span><span class="kv-value font-mono tabular">${esc(formatDurationHuman(c.total_time_seconds))}</span></div>
+    </div>
+
+    <div>
+      <div class="card-header" style="margin-bottom:8px"><h2>Últimas corridas</h2></div>
+      <div class="car-recent-list">${recentHtml}</div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" id="btn-detail-close-2">Fechar</button>
+      <button type="button" class="btn btn-primary" id="btn-detail-edit">Editar Carro</button>
+    </div>
+  `;
+
+  document.getElementById("btn-detail-close-2").addEventListener("click", closeCarDetail);
+  document.getElementById("btn-detail-edit").addEventListener("click", () => {
+    closeCarDetail();
+    openEditCar(slug);
+  });
+  const mergeQuick = document.getElementById("btn-detail-merge");
+  if (mergeQuick) {
+    mergeQuick.addEventListener("click", () => {
+      closeCarDetail();
+      openEditCar(slug, c.possible_duplicates[0].slug);
+    });
+  }
+
+  document.getElementById("car-detail-modal").classList.remove("hidden");
+}
+
+function closeCarDetail() {
+  document.getElementById("car-detail-modal").classList.add("hidden");
+}
+document.getElementById("car-detail-close").addEventListener("click", closeCarDetail);
+document.getElementById("car-detail-backdrop").addEventListener("click", closeCarDetail);
+
+function openCreateCar() {
+  document.getElementById("car-form-title").textContent = "Novo Carro";
+  document.getElementById("cf-mode").value = "create";
+  document.getElementById("cf-slug").value = "";
+  document.getElementById("cf-name").value = "";
+  document.getElementById("cf-pi").value = "";
+  document.getElementById("cf-notes").value = "";
+  selects.cfClass.setValue("A", false);
+  carDropzone.clear();
+  document.getElementById("cf-merge-wrap").classList.add("hidden");
+  document.getElementById("car-form-modal").classList.remove("hidden");
+}
+
+function openEditCar(slug, preselectMergeSlug = "") {
+  const c = state.cars.find((x) => x.slug === slug);
+  if (!c) return;
+  document.getElementById("car-form-title").textContent = `Editar — ${c.name}`;
+  document.getElementById("cf-mode").value = "edit";
+  document.getElementById("cf-slug").value = c.slug;
+  document.getElementById("cf-name").value = c.name;
+  document.getElementById("cf-pi").value = c.pi ?? "";
+  document.getElementById("cf-notes").value = c.notes || "";
+  selects.cfClass.setValue(c.car_class || "A", false);
+
+  if (c.image_url) {
+    carDropzone.setPreviewUrl(c.image_url, "Foto atual");
+  } else {
+    carDropzone.clear();
+  }
+
+  const others = state.cars.filter((x) => x.slug !== slug);
+  const mergeSel = document.getElementById("cf-merge-select");
+  mergeSel.innerHTML = others.map((o) => `<option value="${esc(o.slug)}">${esc(o.name)} (${o.races} corr.)</option>`).join("");
+  selects.cfMerge.refresh();
+  if (preselectMergeSlug && others.some((o) => o.slug === preselectMergeSlug)) {
+    selects.cfMerge.setValue(preselectMergeSlug, false);
+  }
+  document.getElementById("cf-merge-wrap").classList.toggle("hidden", others.length === 0);
+  document.getElementById("car-form-modal").classList.remove("hidden");
+}
+
+function closeCarForm() {
+  document.getElementById("car-form-modal").classList.add("hidden");
+  closeAllSelects();
+}
+document.getElementById("btn-new-car").addEventListener("click", openCreateCar);
+document.getElementById("car-form-close").addEventListener("click", closeCarForm);
+document.getElementById("car-form-cancel").addEventListener("click", closeCarForm);
+document.getElementById("car-form-backdrop").addEventListener("click", closeCarForm);
+
+document.getElementById("btn-cf-merge").addEventListener("click", async () => {
+  const targetSlug = document.getElementById("cf-slug").value;
+  const sourceSlug = document.getElementById("cf-merge-select").value;
+  if (!targetSlug || !sourceSlug) return;
+  const res = await fetch(`/api/cars/${encodeURIComponent(targetSlug)}/merge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source_slug: sourceSlug }),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    showToast(err.detail || "Não foi possível unificar os carros.", true);
+    return;
+  }
+  const data = await res.json();
+  closeCarForm();
+  showToast(`Unificado "${data.merged_from}" (${data.moved_records} corrida(s) movida(s)).`);
+  loadGarage();
+  loadDashboard();
+});
+
+document.getElementById("car-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const mode = document.getElementById("cf-mode").value;
+  const piVal = document.getElementById("cf-pi").value;
+  const payload = {
+    name: document.getElementById("cf-name").value.trim(),
+    car_class: document.getElementById("cf-class-select").value || null,
+    pi: piVal === "" ? null : parseInt(piVal, 10),
+    notes: document.getElementById("cf-notes").value.trim() || null,
+  };
+
+  let res;
+  if (mode === "create") {
+    res = await fetch("/api/cars", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } else {
+    const slug = document.getElementById("cf-slug").value;
+    res = await fetch(`/api/cars/${encodeURIComponent(slug)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  if (!res.ok) {
+    const err = await res.json();
+    showToast(err.detail || "Não foi possível salvar o carro.", true);
+    return;
+  }
+
+  const saved = await res.json();
+  const fileInput = document.getElementById("cf-image-file");
+  if (fileInput.files.length > 0) {
+    const fd = new FormData();
+    fd.append("file", fileInput.files[0]);
+    await fetch(`/api/cars/${encodeURIComponent(saved.slug)}/image`, { method: "POST", body: fd });
+  }
+
+  closeCarForm();
+  showToast(`Carro "${saved.name}" salvo!`);
+  loadGarage();
+  loadDashboard();
+});
+
 // ================= HISTÓRICO (RACES) =================
 function cleanupDynamicLinkSelects() {
   state.dynamicLinkSelects.forEach((s) => s.destroy());
   state.dynamicLinkSelects = [];
+}
+
+function difficultyBadge(label) {
+  if (!label) return '<span class="muted">—</span>';
+  const low = String(label).toLowerCase();
+  const isExpert = low.includes("experiente");
+  const short = isExpert ? "Experiente" : low.includes("muito talento") ? "M. Talento" : label;
+  return `<span class="diff-pill${isExpert ? " is-expert" : ""}">${esc(short)}</span>`;
+}
+
+async function ensureDifficultyProfiles() {
+  if (state.difficultyProfiles.length > 0) return;
+  const res = await fetch("/api/difficulty-profiles");
+  if (res.ok) {
+    state.difficultyProfiles = (await res.json()).profiles || [];
+  }
 }
 
 async function loadRaces() {
@@ -969,6 +1285,7 @@ async function loadRaces() {
     const tr = await fetch("/api/tracks");
     state.tracks = (await tr.json()).tracks;
   }
+  await ensureDifficultyProfiles();
 
   const source = document.getElementById("race-source-filter").value;
   const q = document.getElementById("race-search").value.trim();
@@ -980,44 +1297,59 @@ async function loadRaces() {
 
   const res = await fetch(`/api/races?${params.toString()}`);
   const data = await res.json();
-  document.getElementById("races-count").textContent = `${data.races.length} registro(s)`;
+  state.races = data.races || [];
+  document.getElementById("races-count").textContent = `${state.races.length} registro(s)`;
 
   const trackOptions = state.tracks
     .map((t) => `<option value="${esc(t.slug)}">${esc(t.name)}</option>`)
     .join("");
 
   const tbody = document.getElementById("races-tbody");
-  if (data.races.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center;padding:28px">Nenhum registro encontrado.</td></tr>`;
+  if (state.races.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="muted" style="text-align:center;padding:28px">Nenhum registro encontrado.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = data.races
+  tbody.innerHTML = state.races
     .map((r) => {
       const trackCell = r.needs_track_review
         ? `<span class="badge badge-pending">Pendente</span> ${esc(r.track_name)}`
         : `<strong>${esc(r.canonical_track_name || r.track_name)}</strong>`;
 
-      const actionCell =
-        source === "live" && r.needs_track_review
-          ? `<div class="link-action-cell">
-              <select id="link-sel-${r.id}" data-link-select="${r.id}">${trackOptions}</select>
-              <button type="button" class="btn btn-primary btn-sm" data-link-btn="${r.id}">Vincular</button>
-             </div>`
-          : r.screenshot_url && r.screenshot_exists
-          ? `<button type="button" class="btn btn-ghost btn-sm" data-shot-url="${esc(r.screenshot_url)}" data-shot-title="${esc(r.canonical_track_name || r.track_name)}">Ver imagem</button>`
-          : '<span class="muted">—</span>';
+      const lapPill = r.is_circuit && r.laps_count && r.laps_count > 1 ? `<span class="lap-pill">${r.laps_count}v</span>` : "";
+      const speedCell =
+        r.avg_speed_kmh != null
+          ? `${r.avg_speed_kmh} km/h${lapPill}`
+          : r.is_circuit
+          ? `<span class="text-subtle" title="Adicione a melhor volta em Editar">—</span>`
+          : "—";
+
+      const actionButtons = [];
+      if (source === "live") {
+        actionButtons.push(`<button type="button" class="btn btn-ghost btn-sm" data-edit-race="${r.id}">Editar</button>`);
+      }
+      if (source === "live" && r.needs_track_review) {
+        actionButtons.push(
+          `<select id="link-sel-${r.id}" data-link-select="${r.id}">${trackOptions}</select>`,
+          `<button type="button" class="btn btn-primary btn-sm" data-link-btn="${r.id}">Vincular</button>`
+        );
+      } else if (r.screenshot_url && r.screenshot_exists) {
+        actionButtons.push(
+          `<button type="button" class="btn btn-ghost btn-sm" data-shot-url="${esc(r.screenshot_url)}" data-shot-title="${esc(r.canonical_track_name || r.track_name)}">Imagem</button>`
+        );
+      }
 
       return `
         <tr>
           <td class="cell-nowrap muted font-mono">${esc(formatDateShort(r.captured_at))}</td>
           <td>${trackCell}</td>
           <td class="cell-nowrap font-mono tabular">${r.position_int != null ? `${r.position_int}º` : esc(r.position_raw || "—")}</td>
-          <td class="cell-ellipsis" style="max-width:220px" title="${esc(r.car_name)}">${esc(r.car_name)}</td>
+          <td class="cell-ellipsis" style="max-width:190px" title="${esc(r.canonical_car_name || r.car_name)}">${esc(r.canonical_car_name || r.car_name)}</td>
           <td class="cell-nowrap">${classBadge(r.car_class)} <span class="muted font-mono">${esc(r.pi ?? "")}</span></td>
           <td class="cell-nowrap font-mono tabular">${esc(r.final_time || "—")}</td>
-          <td class="cell-nowrap muted font-mono tabular">${r.avg_speed_kmh != null ? `${r.avg_speed_kmh} km/h` : "—"}</td>
-          <td class="cell-nowrap">${actionCell}</td>
+          <td class="cell-nowrap muted font-mono tabular">${speedCell}</td>
+          <td class="cell-nowrap">${difficultyBadge(r.drivatar_difficulty)}</td>
+          <td class="cell-nowrap"><div class="row-actions">${actionButtons.join("") || '<span class="muted">—</span>'}</div></td>
         </tr>`;
     })
     .join("");
@@ -1028,7 +1360,92 @@ async function loadRaces() {
   });
 }
 
+async function openEditRace(recordId) {
+  const r = state.races.find((x) => String(x.id) === String(recordId));
+  if (!r) return;
+  await ensureDifficultyProfiles();
+  if (state.tracks.length === 0) {
+    state.tracks = (await (await fetch("/api/tracks")).json()).tracks;
+  }
+
+  const trSel = document.getElementById("re-track-select");
+  trSel.innerHTML = state.tracks.map((t) => `<option value="${esc(t.slug)}">${esc(t.name)}</option>`).join("");
+  selects.reTrack.refresh();
+  if (r.track_slug) selects.reTrack.setValue(r.track_slug, false);
+
+  const dfSel = document.getElementById("re-diff-select");
+  dfSel.innerHTML = state.difficultyProfiles
+    .map((p) => `<option value="${p.id}">${esc(p.name)}</option>`)
+    .join("");
+  selects.reDiff.refresh();
+  if (r.difficulty_profile_id) selects.reDiff.setValue(String(r.difficulty_profile_id), false);
+
+  document.getElementById("re-id").value = r.id;
+  document.getElementById("race-edit-title").textContent = `Editar Corrida #${r.id}`;
+  document.getElementById("re-position").value = r.position_int ?? "";
+  document.getElementById("re-car-name").value = r.canonical_car_name || r.car_name || "";
+  selects.reClass.setValue(r.car_class || "A", false);
+  document.getElementById("re-pi").value = r.pi ?? "";
+  document.getElementById("re-final-time").value = r.final_time || "";
+  document.getElementById("re-best-lap").value = r.best_lap_time || "";
+  document.getElementById("re-laps").value = r.laps_count ?? "";
+  document.getElementById("re-learn-alias").checked = Boolean(r.needs_track_review);
+
+  document.getElementById("race-edit-modal").classList.remove("hidden");
+}
+
+function closeRaceEdit() {
+  document.getElementById("race-edit-modal").classList.add("hidden");
+  closeAllSelects();
+}
+document.getElementById("race-edit-close").addEventListener("click", closeRaceEdit);
+document.getElementById("race-edit-cancel").addEventListener("click", closeRaceEdit);
+document.getElementById("race-edit-backdrop").addEventListener("click", closeRaceEdit);
+
+document.getElementById("race-edit-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("re-id").value;
+  const posVal = document.getElementById("re-position").value;
+  const piVal = document.getElementById("re-pi").value;
+  const lapsVal = document.getElementById("re-laps").value;
+  const diffVal = document.getElementById("re-diff-select").value;
+
+  const payload = {
+    track_slug: document.getElementById("re-track-select").value || null,
+    position_int: posVal === "" ? null : parseInt(posVal, 10),
+    car_name: document.getElementById("re-car-name").value.trim() || null,
+    car_class: document.getElementById("re-class-select").value || null,
+    pi: piVal === "" ? null : parseInt(piVal, 10),
+    final_time: document.getElementById("re-final-time").value.trim() || null,
+    best_lap_time: document.getElementById("re-best-lap").value.trim(),
+    laps_count: lapsVal === "" ? null : parseInt(lapsVal, 10),
+    difficulty_profile_id: diffVal === "" ? null : parseInt(diffVal, 10),
+    learn_track_alias: document.getElementById("re-learn-alias").checked,
+  };
+
+  const res = await fetch(`/api/races/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    showToast(err.detail || "Não foi possível salvar a corrida.", true);
+    return;
+  }
+  closeRaceEdit();
+  showToast(`Corrida #${id} atualizada!`);
+  loadRaces();
+  loadDashboard();
+});
+
 document.getElementById("races-tbody").addEventListener("click", async (e) => {
+  const editBtn = e.target.closest("[data-edit-race]");
+  if (editBtn) {
+    openEditRace(editBtn.dataset.editRace);
+    return;
+  }
+
   const linkBtn = e.target.closest("[data-link-btn]");
   if (linkBtn) {
     const id = linkBtn.dataset.linkBtn;

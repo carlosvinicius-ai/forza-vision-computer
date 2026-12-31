@@ -246,6 +246,64 @@ class TestWebAPI(unittest.TestCase):
         self.assertIn("APEX TELEMETRY", home_html)
         self.assertIn("Box / Pit Wall", home_html)
         self.assertIn("view-landing", home_html)
+        self.assertIn("Garagem", home_html)
+        self.assertIn("race-edit-modal", home_html)
+
+    def test_edit_race_and_difficulty_profiles_endpoints(self) -> None:
+        r_diffs = self.client.get("/api/difficulty-profiles")
+        self.assertEqual(r_diffs.status_code, 200)
+        self.assertIn("profiles", r_diffs.json())
+
+        r_edit = self.client.put(
+            f"/api/races/{self.pending_record_id}",
+            json={
+                "track_slug": "trilha_do_aerodromo",
+                "position_int": 1,
+                "car_name": "Toyota Celica 1994",
+                "car_class": "B",
+                "pi": 620,
+                "final_time": "04:00.000",
+                "best_lap_time": "00:50.000",
+                "learn_track_alias": True,
+            },
+        )
+        self.assertEqual(r_edit.status_code, 200)
+        race = r_edit.json()["race"]
+        self.assertEqual(race["track_slug"], "trilha_do_aerodromo")
+        self.assertEqual(race["position_int"], 1)
+        self.assertEqual(race["laps_count"], 4)
+        self.assertEqual(race["best_lap_time"], "00:50.000")
+        # 6.7 km * 4 laps / (240 / 3600) h = 402.0 km/h
+        self.assertAlmostEqual(race["avg_speed_kmh"], 402.0, places=1)
+
+    def test_garage_cars_crud_and_merge_endpoints(self) -> None:
+        r_list = self.client.get("/api/cars")
+        self.assertEqual(r_list.status_code, 200)
+        cars = r_list.json()["cars"]
+        self.assertEqual(len(cars), 2)
+        self.assertEqual(cars[0]["usage_rank"], 1)
+
+        r_create = self.client.post(
+            "/api/cars",
+            json={"name": "Mazda MX5 RF", "car_class": "B", "pi": 509, "notes": "Duplicata"},
+        )
+        self.assertEqual(r_create.status_code, 201)
+        dup_slug = r_create.json()["slug"]
+
+        r_upd = self.client.put(f"/api/cars/{dup_slug}", json={"notes": "Atualizado"})
+        self.assertEqual(r_upd.status_code, 200)
+        self.assertEqual(r_upd.json()["notes"], "Atualizado")
+
+        # Merge duplicate into Mazda MX-5 RF
+        canonical_slug = next(c["slug"] for c in cars if "MX-5" in c["name"])
+        r_merge = self.client.post(
+            f"/api/cars/{canonical_slug}/merge",
+            json={"source_slug": dup_slug},
+        )
+        self.assertEqual(r_merge.status_code, 200)
+
+        r_after = self.client.get("/api/cars")
+        self.assertEqual(len(r_after.json()["cars"]), 2)
 
 
 if __name__ == "__main__":

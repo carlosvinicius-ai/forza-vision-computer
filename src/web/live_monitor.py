@@ -25,8 +25,10 @@ from src.experiments.forza_telemetry.track_matcher import TrackMatcher
 from src.models.detectors import OpenCVRaceDetector
 from src.models.ocr import EasyOCRProvider, GoogleVisionOCRProvider, RapidOCRProvider
 from src.persistence import (
+    CarRepository,
     DatabaseManager,
     DatasetRepository,
+    DifficultyProfileRepository,
     ExperimentRunRepository,
     TelemetryRepository,
     TrackRepository,
@@ -79,6 +81,14 @@ class LiveMonitorManager:
         self._last_error: str | None = None
         self._last_frame: np.ndarray | None = None
         self._last_frame_ts: float = 0.0
+        self._detector_metrics: dict[str, Any] = {
+            "reward_score": 0.0,
+            "true_positives": 0,
+            "false_positives": 0,
+            "structural_rejections": 0,
+            "base_threshold": 0.55,
+            "effective_threshold": 0.55,
+        }
         self._logs: deque[dict[str, str]] = deque(maxlen=50)
 
     def _log(self, message: str, level: str = "info") -> None:
@@ -91,13 +101,28 @@ class LiveMonitorManager:
             return self._capture_factory(window_title)
         return WindowCapture(window_title=window_title)
 
-    def _build_detector(self, template_path: str, threshold: float) -> Any:
+    def _build_detector(self, template_path: str, threshold: float, cfg: dict[str, Any] | None = None) -> Any:
         if self._detector_factory is not None:
             return self._detector_factory(template_path, threshold)
         tpl = Path(template_path)
         if not tpl.is_absolute():
             tpl = self.workspace_root / tpl
-        return OpenCVRaceDetector(template_path=tpl, threshold=threshold)
+        cfg_data = cfg or {}
+        extras: list[Path] = []
+        for raw in cfg_data.get("extra_template_paths", []) or []:
+            ep = Path(raw)
+            if not ep.is_absolute():
+                ep = self.workspace_root / ep
+            if ep.exists():
+                extras.append(ep)
+        return OpenCVRaceDetector(
+            template_path=tpl,
+            threshold=threshold,
+            extra_template_paths=extras,
+            structural_verification=bool(cfg_data.get("detector_structural_verification", True)),
+            header_lime_min_ratio=float(cfg_data.get("detector_header_lime_min_ratio", 0.35)),
+            confirm_frames=int(cfg_data.get("detector_confirm_frames", 2)),
+        )
 
     def _build_ocr(self, provider_name: str, prefer_gpu: bool = False) -> Any:
         if self._ocr_factory is not None:
@@ -190,6 +215,9 @@ class LiveMonitorManager:
         telemetry_repo = TelemetryRepository(db)
         dataset_repo = DatasetRepository(db)
         track_repo = TrackRepository(db)
+        car_repo = CarRepository(db)
+        difficulty_repo = DifficultyProfileRepository(db)
+        active_difficulty_id = difficulty_repo.sync_active_from_config(cfg.get("difficulty"))
         track_matcher = TrackMatcher(
             track_repo,
             fuzzy_threshold=float(cfg.get("track_match_threshold", 0.78)),
@@ -197,11 +225,15 @@ class LiveMonitorManager:
 
         status = "completed"
         records_saved = 0
+        detector_service: Any = None
+        save_hard_negatives = bool(cfg.get("save_hard_negatives", True))
+        negatives_dir = self.workspace_root / str(cfg.get("negatives_dir", "images/negatives"))
         try:
             capture_service = self._build_capture(self._window_title)
             detector_service = self._build_detector(
                 str(cfg.get("template_path", "images/final_race/Captura de tela 2026-05-25 205555.png")),
                 self._detection_threshold,
+                cfg=cfg,
             )
             ocr_service = self._build_ocr(self._ocr_provider, prefer_gpu=bool(cfg.get("ocr_gpu", False)))
             preprocessor = OpenCVImagePreprocessor(mode="baseline")
@@ -235,6 +267,8 @@ class LiveMonitorManager:
                 use_extraction_graph=self._use_extraction_graph,
                 table_height_multiplier=float(cfg.get("table_height_multiplier", 14.2)),
                 max_extraction_retries=1,
+                difficulty_profile_id=active_difficulty_id,
+                car_repo=car_repo,
             )
 
             with self._lock:
@@ -261,7 +295,25 @@ class LiveMonitorManager:
                         self._state = "extracting"
                     self._log("Tela final da corrida detectada — lendo resultado...", "warn")
 
+                prev_fp = int(getattr(detector_service, "false_positives", 0))
                 saved = pipeline.execute_step(frame)
+                new_fp = int(getattr(detector_service, "false_positives", 0))
+                if hasattr(detector_service, "get_metrics"):
+                    with self._lock:
+                        self._detector_metrics = detector_service.get_metrics()
+                if not saved and new_fp > prev_fp:
+                    if save_hard_negatives:
+                        try:
+                            negatives_dir.mkdir(parents=True, exist_ok=True)
+                            neg_file = negatives_dir / f"fp_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.jpg"
+                            cv2.imwrite(str(neg_file), frame, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+                        except Exception:
+                            pass
+                    self._log(
+                        f"Alarme falso descartado (-2 pts) — sensibilidade ajustada para "
+                        f"{round(detector_service.threshold * 100)}%.",
+                        "warn",
+                    )
                 if saved:
                     records_saved += 1
                     latest_records = telemetry_repo.list_records(run_id=run_id)
@@ -289,6 +341,13 @@ class LiveMonitorManager:
             duration = time.monotonic() - start_mono
             try:
                 runs_repo.record_metric(run_id, "valid_records_saved", records_saved)
+                if detector_service is not None and hasattr(detector_service, "get_metrics"):
+                    dm = detector_service.get_metrics()
+                    runs_repo.record_metric(run_id, "detector_reward_score", float(dm["reward_score"]))
+                    runs_repo.record_metric(run_id, "detector_true_positives", float(dm["true_positives"]))
+                    runs_repo.record_metric(run_id, "detector_false_positives", float(dm["false_positives"]))
+                    runs_repo.record_metric(run_id, "detector_structural_rejections", float(dm["structural_rejections"]))
+                    runs_repo.record_metric(run_id, "detector_final_threshold", float(dm["effective_threshold"]))
                 runs_repo.finish_run(run_id, status=status, duration_seconds=duration)
             except Exception:
                 pass
@@ -327,6 +386,7 @@ class LiveMonitorManager:
                 "last_frame_ts": self._last_frame_ts,
                 "started_at": self._started_at,
                 "last_error": self._last_error,
+                "detector_metrics": dict(self._detector_metrics),
                 "logs": list(self._logs),
             }
 

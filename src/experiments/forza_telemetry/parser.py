@@ -3,8 +3,45 @@
 from __future__ import annotations
 
 import difflib
+import math
 import re
 from typing import Sequence
+
+
+def parse_time_str_to_seconds(time_str: str | None) -> float | None:
+    """Convert Forza time strings like '02:42.496', '01:43,036', or '02.16.30' to seconds."""
+    if not time_str:
+        return None
+    m = re.match(r"^(\d{1,2})[:\.](\d{2})[:\.,](\d{2,3})$", str(time_str).strip())
+    if not m:
+        return None
+    minutes = int(m.group(1))
+    seconds = int(m.group(2))
+    frac_str = m.group(3)
+    frac = int(frac_str) / (100.0 if len(frac_str) == 2 else 1000.0)
+    total = minutes * 60 + seconds + frac
+    return round(total, 3) if total > 0 else None
+
+
+def is_circuit_track_name(track_name: str | None) -> bool:
+    """Heuristic check for lap-based events (circuit/mixed) vs point-to-point sprints."""
+    low = (track_name or "").lower()
+    return "circuito" in low or "corrida mista" in low
+
+
+def estimate_laps_count(
+    final_time: str | None,
+    best_lap_time: str | None,
+    track_name: str | None = None,
+) -> int | None:
+    """Estimate number of laps using floor(final_time / best_lap_time) when best lap exists."""
+    final_s = parse_time_str_to_seconds(final_time)
+    best_s = parse_time_str_to_seconds(best_lap_time)
+    if final_s and best_s and final_s >= best_s * 1.75:
+        return max(2, int(math.floor(final_s / best_s)))
+    if not best_lap_time and track_name and not is_circuit_track_name(track_name):
+        return 1
+    return None
 
 
 class ForzaTelemetryParser:
@@ -73,6 +110,7 @@ class ForzaTelemetryParser:
         player_found = player_query
         car = "Desconhecido"
         car_class = "N/A"
+        best_lap_time = ""
         final_time = "--:--.---"
 
         target_idx = -1
@@ -110,7 +148,17 @@ class ForzaTelemetryParser:
             classes = self.CLASS_PATTERN.findall(target_line)
 
             if times or len(target_line) > 25:
-                if times:
+                if len(times) >= 2:
+                    t_prev = times[-2].replace(",", ".")
+                    t_last = times[-1].replace(",", ".")
+                    s_prev = parse_time_str_to_seconds(t_prev)
+                    s_last = parse_time_str_to_seconds(t_last)
+                    if s_prev and s_last and s_last >= s_prev * 1.75:
+                        best_lap_time = t_prev
+                        final_time = t_last
+                    else:
+                        final_time = t_last
+                elif times:
                     final_time = times[-1].replace(",", ".")
                 if classes:
                     car_class = classes[0].upper()
@@ -126,8 +174,8 @@ class ForzaTelemetryParser:
                 car_part = target_line
                 car_part = re.sub(r"^\d+\s*", "", car_part)
                 car_part = re.sub(re.escape(player_query), "", car_part, flags=re.IGNORECASE)
-                if times:
-                    car_part = car_part.replace(times[0], "")
+                for t_val in times:
+                    car_part = car_part.replace(t_val, "")
                 if classes:
                     car_part = re.sub(re.escape(classes[0]), "", car_part)
                 car_clean = re.sub(r"[\s\-:|]+", " ", car_part).strip()
@@ -156,15 +204,22 @@ class ForzaTelemetryParser:
                     ):
                         car = candidate
 
-                for offset in range(1, 6):
+                found_times: list[str] = []
+                for offset in range(1, 7):
                     idx = target_idx + offset
                     if 0 <= idx < len(leaderboard_lines):
                         line_text = leaderboard_lines[idx].strip()
+                        # Stop before spilling into the next driver row (position token after time found)
+                        if found_times and line_text.isdigit() and 1 <= int(line_text) <= 12:
+                            break
                         t_match = self.TIME_PATTERN.findall(line_text)
-                        if t_match:
-                            final_time = t_match[-1].replace(",", ".")
+                        for t_raw in t_match:
+                            t_norm = t_raw.replace(",", ".")
+                            found_times.append(t_norm)
+                            if len(found_times) >= 2:
+                                break
                         c_match = self.CLASS_PATTERN.findall(line_text)
-                        if c_match:
+                        if c_match and not found_times:
                             val = c_match[0].upper()
                             if car_class == "N/A":
                                 car_class = val
@@ -175,6 +230,19 @@ class ForzaTelemetryParser:
                                     car_class = f"{current} {new_val}"
                                 elif current.isdigit() and self.CLASS_TOKEN_PATTERN.match(new_val):
                                     car_class = f"{new_val} {current}"
+                        if len(found_times) >= 2:
+                            break
+
+                if len(found_times) >= 2:
+                    s_first = parse_time_str_to_seconds(found_times[0])
+                    s_second = parse_time_str_to_seconds(found_times[1])
+                    if s_first and s_second and s_second >= s_first * 1.75:
+                        best_lap_time = found_times[0]
+                        final_time = found_times[1]
+                    else:
+                        final_time = found_times[0]
+                elif len(found_times) == 1:
+                    final_time = found_times[0]
         else:
             print(f"[Parser] Jogador '{player_query}' não foi encontrado nas linhas da tabela.")
 
@@ -200,4 +268,5 @@ class ForzaTelemetryParser:
             "classe": class_letter,
             "pi": class_pi,
             "tempo": final_time,
+            "melhor_volta": best_lap_time,
         }

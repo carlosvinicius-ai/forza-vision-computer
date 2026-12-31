@@ -1,36 +1,27 @@
-"""Read-only SQLite analytics queries for the CV Lab dashboard and progress tracking."""
+"""Read-only SQLite analytics queries for the APEX TELEMETRY dashboard, garage, and race history."""
 
 from __future__ import annotations
 
-import re
+import difflib
 from pathlib import Path
 from typing import Any
 
+from src.experiments.forza_telemetry.parser import (
+    estimate_laps_count,
+    is_circuit_track_name,
+    parse_time_str_to_seconds,
+)
 from src.persistence.database import DatabaseManager
-
-_TIME_RE = re.compile(r"^(\d{1,2})[:\.](\d{2})[:\.,](\d{2,3})$")
+from src.persistence.repositories import compact_car_key, normalize_car_text
 
 
 def parse_time_to_seconds(time_str: str | None) -> float | None:
     """Convert Forza time strings like '02:42.496' or '02.16.30' to seconds."""
-    if not time_str:
-        return None
-    match = _TIME_RE.match(time_str.strip())
-    if not match:
-        return None
-    minutes = int(match.group(1))
-    seconds = int(match.group(2))
-    frac_str = match.group(3)
-    if len(frac_str) == 2:
-        frac = int(frac_str) / 100.0
-    else:
-        frac = int(frac_str) / 1000.0
-    total = minutes * 60 + seconds + frac
-    return round(total, 3) if total > 0 else None
+    return parse_time_str_to_seconds(time_str)
 
 
 class TelemetryAnalyticsRepository:
-    """Centralized read-only analytics over telemetry_records, tracks, and experiment_runs."""
+    """Centralized read-only analytics over telemetry_records, tracks, cars, and experiment_runs."""
 
     def __init__(self, db: DatabaseManager, workspace_root: str | Path = ".") -> None:
         self.db = db
@@ -42,12 +33,15 @@ class TelemetryAnalyticsRepository:
                 """
                 SELECT
                     COUNT(*) AS total_races,
-                    SUM(CASE WHEN is_valid = 1 THEN 1 ELSE 0 END) AS valid_races,
-                    SUM(CASE WHEN is_valid = 1 AND position_int = 1 THEN 1 ELSE 0 END) AS total_wins,
-                    SUM(CASE WHEN is_valid = 1 AND position_int IS NOT NULL AND position_int <= 3 THEN 1 ELSE 0 END) AS total_podiums,
-                    SUM(CASE WHEN needs_track_review = 1 THEN 1 ELSE 0 END) AS pending_reviews,
-                    COUNT(DISTINCT CASE WHEN car_name IS NOT NULL AND car_name != 'Desconhecido' THEN car_name END) AS distinct_cars
-                FROM telemetry_records
+                    SUM(CASE WHEN r.is_valid = 1 THEN 1 ELSE 0 END) AS valid_races,
+                    SUM(CASE WHEN r.is_valid = 1 AND r.position_int = 1 THEN 1 ELSE 0 END) AS total_wins,
+                    SUM(CASE WHEN r.is_valid = 1 AND r.position_int IS NOT NULL AND r.position_int <= 3 THEN 1 ELSE 0 END) AS total_podiums,
+                    SUM(CASE WHEN r.needs_track_review = 1 THEN 1 ELSE 0 END) AS pending_reviews,
+                    COUNT(DISTINCT CASE
+                        WHEN r.car_id IS NOT NULL THEN 'id:' || r.car_id
+                        WHEN r.car_name IS NOT NULL AND r.car_name != 'Desconhecido' THEN 'name:' || LOWER(r.car_name)
+                    END) AS distinct_cars
+                FROM telemetry_records r
                 """
             ).fetchone()
 
@@ -162,15 +156,17 @@ class TelemetryAnalyticsRepository:
             rows = conn.execute(
                 """
                 SELECT
-                    car_name,
+                    COALESCE(c.name, r.car_name) AS car_name,
                     COUNT(*) AS races,
-                    SUM(CASE WHEN position_int = 1 THEN 1 ELSE 0 END) AS wins,
-                    AVG(CASE WHEN position_int IS NOT NULL THEN position_int END) AS avg_position,
-                    MAX(car_class) AS car_class,
-                    MAX(pi) AS pi
-                FROM telemetry_records
-                WHERE car_name IS NOT NULL AND car_name != 'Desconhecido'
-                GROUP BY car_name
+                    SUM(CASE WHEN r.position_int = 1 THEN 1 ELSE 0 END) AS wins,
+                    AVG(CASE WHEN r.position_int IS NOT NULL THEN r.position_int END) AS avg_position,
+                    COALESCE(MAX(c.car_class), MAX(r.car_class)) AS car_class,
+                    COALESCE(MAX(c.pi), MAX(r.pi)) AS pi
+                FROM telemetry_records r
+                LEFT JOIN cars c ON c.id = r.car_id
+                WHERE COALESCE(c.name, r.car_name) IS NOT NULL
+                  AND COALESCE(c.name, r.car_name) != 'Desconhecido'
+                GROUP BY COALESCE(c.name, r.car_name)
                 ORDER BY races DESC, wins DESC, car_name ASC
                 LIMIT ?
                 """,
@@ -214,6 +210,37 @@ class TelemetryAnalyticsRepository:
                 result.append(entry)
             return result
 
+    def _enrich_race_row(self, row_dict: dict[str, Any]) -> dict[str, Any]:
+        seconds = parse_time_to_seconds(row_dict.get("final_time"))
+        track_label = row_dict.get("canonical_track_name") or row_dict.get("track_name")
+        laps = row_dict.get("laps_count")
+        if laps is None or int(laps) < 1:
+            laps = estimate_laps_count(row_dict.get("final_time"), row_dict.get("best_lap_time"), track_label)
+        else:
+            laps = int(laps)
+
+        is_circuit = bool((laps is not None and laps > 1) or is_circuit_track_name(track_label))
+        dist_km = row_dict.get("distance_km")
+        total_distance_km: float | None = None
+        avg_speed_kmh: float | None = None
+
+        if dist_km is not None and laps is not None and laps >= 1:
+            total_distance_km = round(float(dist_km) * laps, 2)
+            if seconds and seconds > 0:
+                avg_speed_kmh = round(total_distance_km / (seconds / 3600.0), 1)
+        elif dist_km is not None and not is_circuit and seconds and seconds > 0:
+            total_distance_km = round(float(dist_km), 2)
+            avg_speed_kmh = round(total_distance_km / (seconds / 3600.0), 1)
+
+        row_dict["time_seconds"] = seconds
+        row_dict["laps_count"] = laps
+        row_dict["is_circuit"] = is_circuit
+        row_dict["total_distance_km"] = total_distance_km
+        row_dict["avg_speed_kmh"] = avg_speed_kmh
+        sp = row_dict.get("screenshot_path")
+        row_dict["screenshot_exists"] = bool(sp and (self.workspace_root / sp).exists())
+        return row_dict
+
     def list_races_enriched(
         self,
         only_pending: bool = False,
@@ -226,8 +253,10 @@ class TelemetryAnalyticsRepository:
             clauses.append("r.needs_track_review = 1")
         if query:
             like = f"%{query.strip()}%"
-            clauses.append("(r.track_name LIKE ? OR COALESCE(t.name, '') LIKE ? OR r.car_name LIKE ?)")
-            params.extend([like, like, like])
+            clauses.append(
+                "(r.track_name LIKE ? OR COALESCE(t.name, '') LIKE ? OR r.car_name LIKE ? OR COALESCE(c.name, '') LIKE ?)"
+            )
+            params.extend([like, like, like, like])
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(limit)
 
@@ -240,9 +269,16 @@ class TelemetryAnalyticsRepository:
                     t.slug AS track_slug,
                     t.race_type,
                     t.wristband,
-                    t.distance_km
+                    t.distance_km,
+                    c.name AS canonical_car_name,
+                    c.slug AS car_slug,
+                    c.image_path AS car_image_path,
+                    dp.name AS difficulty_profile_name,
+                    dp.drivatar_difficulty
                 FROM telemetry_records r
                 LEFT JOIN tracks t ON t.id = r.track_id
+                LEFT JOIN cars c ON c.id = r.car_id
+                LEFT JOIN difficulty_profiles dp ON dp.id = r.difficulty_profile_id
                 {where_sql}
                 ORDER BY r.id DESC
                 LIMIT ?
@@ -250,16 +286,112 @@ class TelemetryAnalyticsRepository:
                 params,
             ).fetchall()
 
-        enriched: list[dict[str, Any]] = []
-        for row in rows:
-            d = dict(row)
-            seconds = parse_time_to_seconds(d.get("final_time"))
-            d["time_seconds"] = seconds
-            if seconds and d.get("distance_km"):
-                d["avg_speed_kmh"] = round(float(d["distance_km"]) / (seconds / 3600.0), 1)
-            else:
-                d["avg_speed_kmh"] = None
-            sp = d.get("screenshot_path")
-            d["screenshot_exists"] = bool(sp and (self.workspace_root / sp).exists())
-            enriched.append(d)
-        return enriched
+        return [self._enrich_race_row(dict(row)) for row in rows]
+
+    def list_garage_cars(
+        self,
+        query: str | None = None,
+        car_class: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Aggregate rich per-car garage statistics, usage rank, recent races, and duplicate hints."""
+        with self.db.transaction() as conn:
+            car_rows = [dict(r) for r in conn.execute("SELECT * FROM cars ORDER BY id ASC").fetchall()]
+            race_rows = [
+                dict(r)
+                for r in conn.execute(
+                    """
+                    SELECT
+                        r.id, r.captured_at, r.car_id, r.car_name, r.car_class, r.pi,
+                        r.position_int, r.final_time, r.best_lap_time, r.laps_count,
+                        t.name AS canonical_track_name, r.track_name, t.distance_km,
+                        dp.drivatar_difficulty
+                    FROM telemetry_records r
+                    LEFT JOIN tracks t ON t.id = r.track_id
+                    LEFT JOIN difficulty_profiles dp ON dp.id = r.difficulty_profile_id
+                    ORDER BY r.id DESC
+                    """
+                ).fetchall()
+            ]
+
+        races_by_car: dict[int, list[dict[str, Any]]] = {}
+        for raw_race in race_rows:
+            cid = raw_race.get("car_id")
+            if cid is None:
+                continue
+            races_by_car.setdefault(int(cid), []).append(self._enrich_race_row(raw_race))
+
+        garage: list[dict[str, Any]] = []
+        for car in car_rows:
+            cid = int(car["id"])
+            car_races = races_by_car.get(cid, [])
+            total_races = len(car_races)
+            wins = sum(1 for r in car_races if r.get("position_int") == 1)
+            podiums = sum(1 for r in car_races if r.get("position_int") is not None and int(r["position_int"]) <= 3)
+            positions = [int(r["position_int"]) for r in car_races if r.get("position_int") is not None]
+            avg_pos = round(sum(positions) / len(positions), 2) if positions else None
+            total_time_s = round(sum(float(r["time_seconds"]) for r in car_races if r.get("time_seconds")), 2)
+
+            speed_dist = 0.0
+            speed_time_s = 0.0
+            for r in car_races:
+                if r.get("total_distance_km") and r.get("time_seconds"):
+                    speed_dist += float(r["total_distance_km"])
+                    speed_time_s += float(r["time_seconds"])
+            avg_speed = round(speed_dist / (speed_time_s / 3600.0), 1) if speed_time_s > 0 else None
+
+            win_rate = round((wins / total_races) * 100.0, 1) if total_races > 0 else 0.0
+            garage.append(
+                {
+                    **car,
+                    "races": total_races,
+                    "wins": wins,
+                    "podiums": podiums,
+                    "win_rate_pct": win_rate,
+                    "avg_position": avg_pos,
+                    "total_time_seconds": total_time_s,
+                    "avg_speed_kmh": avg_speed,
+                    "recent_races": [
+                        {
+                            "id": r["id"],
+                            "track": r.get("canonical_track_name") or r.get("track_name"),
+                            "position_int": r.get("position_int"),
+                            "final_time": r.get("final_time"),
+                            "avg_speed_kmh": r.get("avg_speed_kmh"),
+                            "laps_count": r.get("laps_count"),
+                            "drivatar_difficulty": r.get("drivatar_difficulty"),
+                        }
+                        for r in car_races[:6]
+                    ],
+                }
+            )
+
+        # Rank by usage (races DESC, wins DESC, name ASC)
+        garage.sort(key=lambda c: (-c["races"], -c["wins"], c["name"].lower()))
+        for idx, item in enumerate(garage, start=1):
+            item["usage_rank"] = idx
+
+        # Detect possible duplicate cars to help the user merge them easily
+        for i, item in enumerate(garage):
+            norm_a = normalize_car_text(item["name"])
+            comp_a = compact_car_key(item["name"])
+            dups: list[dict[str, Any]] = []
+            for j, other in enumerate(garage):
+                if i == j:
+                    continue
+                norm_b = normalize_car_text(other["name"])
+                comp_b = compact_car_key(other["name"])
+                ratio = difflib.SequenceMatcher(None, norm_a, norm_b).ratio()
+                if comp_a == comp_b or ratio >= 0.72:
+                    dups.append({"id": other["id"], "slug": other["slug"], "name": other["name"]})
+            item["possible_duplicates"] = dups
+
+        q_norm = (query or "").strip().lower()
+        cls_norm = (car_class or "").strip().upper()
+        filtered = []
+        for item in garage:
+            if cls_norm and cls_norm != "ALL" and (item.get("car_class") or "").upper() != cls_norm:
+                continue
+            if q_norm and q_norm not in item["name"].lower() and q_norm not in item["slug"].lower():
+                continue
+            filtered.append(item)
+        return filtered

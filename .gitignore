@@ -33,7 +33,9 @@ temp_track_bin.png
 debug_capture.png
 debug_roi_green.png
 
-# Heavy captures, datasets, and runtime artifacts
+# Heavy captures, user uploads, datasets, and runtime artifacts
 images/captures/
+images/negatives/
+images/cars/
 dataset/
 artifacts/

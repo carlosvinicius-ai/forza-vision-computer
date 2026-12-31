@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from typing import Any
 
 from src.persistence.database import DatabaseManager, utc_now_iso
@@ -14,6 +16,25 @@ def normalize_relative_path(path: str | None) -> str | None:
         return None
     cleaned = path.strip().replace("\\", "/")
     return cleaned or None
+
+
+def normalize_car_text(text: str | None) -> str:
+    """Normalize car names by stripping accents, lowercasing, and collapsing punctuation."""
+    if not text:
+        return ""
+    decomposed = unicodedata.normalize("NFKD", text)
+    ascii_only = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", ascii_only.lower()).strip()
+
+
+def compact_car_key(text: str | None) -> str:
+    """Collapse spaces/punctuation for duplicate detection (e.g. LancerMR2004 == Lancer MR 2004)."""
+    return normalize_car_text(text).replace(" ", "")
+
+
+def slugify_car_name(name: str) -> str:
+    """Generate a stable snake_case slug from a canonical car name."""
+    return normalize_car_text(name).replace(" ", "_")
 
 
 class ExperimentRunRepository:
@@ -165,6 +186,10 @@ class TelemetryRepository:
         track_id: int | None = None,
         track_match_confidence: float | None = None,
         needs_track_review: bool = False,
+        difficulty_profile_id: int | None = None,
+        best_lap_time: str | None = None,
+        laps_count: int | None = None,
+        car_id: int | None = None,
     ) -> int | None:
         metadata_json = (
             json.dumps(raw_metadata, ensure_ascii=False, sort_keys=True)
@@ -182,9 +207,10 @@ class TelemetryRepository:
                     position_raw, position_int, player_name, car_name,
                     car_class, pi, final_time, screenshot_path,
                     is_valid, raw_metadata_json,
-                    track_id, track_match_confidence, needs_track_review
+                    track_id, track_match_confidence, needs_track_review,
+                    difficulty_profile_id, best_lap_time, laps_count, car_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     run_id,
@@ -204,11 +230,49 @@ class TelemetryRepository:
                     track_id,
                     track_match_confidence,
                     1 if needs_track_review else 0,
+                    difficulty_profile_id,
+                    best_lap_time,
+                    laps_count,
+                    car_id,
                 ),
             )
             if ignore_duplicates and cursor.rowcount == 0:
                 return None
             return int(cursor.lastrowid)
+
+    _EDITABLE_COLUMNS = {
+        "track_name",
+        "track_id",
+        "track_match_confidence",
+        "needs_track_review",
+        "position_raw",
+        "position_int",
+        "car_name",
+        "car_id",
+        "car_class",
+        "pi",
+        "final_time",
+        "best_lap_time",
+        "laps_count",
+        "difficulty_profile_id",
+    }
+
+    def get_record(self, record_id: int) -> dict[str, Any] | None:
+        with self.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM telemetry_records WHERE id = ?", (record_id,)).fetchone()
+            return dict(row) if row else None
+
+    def update_record(self, record_id: int, fields: dict[str, Any]) -> dict[str, Any] | None:
+        """Update whitelisted columns on a telemetry_records row inside a transaction."""
+        updates = {k: v for k, v in fields.items() if k in self._EDITABLE_COLUMNS}
+        if not updates:
+            return self.get_record(record_id)
+        set_clause = ", ".join(f"{col} = ?" for col in updates.keys())
+        params = list(updates.values()) + [record_id]
+        with self.db.transaction() as conn:
+            conn.execute(f"UPDATE telemetry_records SET {set_clause} WHERE id = ?", params)
+            row = conn.execute("SELECT * FROM telemetry_records WHERE id = ?", (record_id,)).fetchone()
+            return dict(row) if row else None
 
     def update_track_match(
         self,
@@ -511,3 +575,415 @@ class TrackRepository:
                 """
             ).fetchall()
             return [dict(row) for row in rows]
+
+
+class DifficultyProfileRepository:
+    """Persists Forza driving difficulty presets and links them to races."""
+
+    def __init__(self, db: DatabaseManager) -> None:
+        self.db = db
+
+    def upsert_profile(
+        self,
+        name: str,
+        drivatar_difficulty: str,
+        assist_preset: str,
+        braking: str,
+        steering: str,
+        traction_control: str,
+        stability_control: str,
+        shifting: str,
+        driving_line: str,
+        damage_tire_wear: str,
+        rewind: str,
+        launch_control: str,
+        cr_bonus_pct: int | None = None,
+        is_active: bool = False,
+    ) -> int:
+        now = utc_now_iso()
+        with self.db.transaction() as conn:
+            if is_active:
+                conn.execute("UPDATE difficulty_profiles SET is_active = 0, updated_at = ?", (now,))
+            conn.execute(
+                """
+                INSERT INTO difficulty_profiles (
+                    name, drivatar_difficulty, assist_preset, braking, steering,
+                    traction_control, stability_control, shifting, driving_line,
+                    damage_tire_wear, rewind, launch_control, cr_bonus_pct,
+                    is_active, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(name) DO UPDATE SET
+                    drivatar_difficulty = excluded.drivatar_difficulty,
+                    assist_preset = excluded.assist_preset,
+                    braking = excluded.braking,
+                    steering = excluded.steering,
+                    traction_control = excluded.traction_control,
+                    stability_control = excluded.stability_control,
+                    shifting = excluded.shifting,
+                    driving_line = excluded.driving_line,
+                    damage_tire_wear = excluded.damage_tire_wear,
+                    rewind = excluded.rewind,
+                    launch_control = excluded.launch_control,
+                    cr_bonus_pct = COALESCE(excluded.cr_bonus_pct, difficulty_profiles.cr_bonus_pct),
+                    is_active = excluded.is_active,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    name,
+                    drivatar_difficulty,
+                    assist_preset,
+                    braking,
+                    steering,
+                    traction_control,
+                    stability_control,
+                    shifting,
+                    driving_line,
+                    damage_tire_wear,
+                    rewind,
+                    launch_control,
+                    cr_bonus_pct,
+                    1 if is_active else 0,
+                    now,
+                    now,
+                ),
+            )
+            row = conn.execute("SELECT id FROM difficulty_profiles WHERE name = ?", (name,)).fetchone()
+            return int(row["id"])
+
+    def sync_active_from_config(self, difficulty_cfg: dict[str, Any] | None) -> int | None:
+        """Ensure the active difficulty profile from config exists in SQLite and return its id."""
+        if not difficulty_cfg or not difficulty_cfg.get("drivatar_difficulty"):
+            active = self.get_active_profile()
+            return int(active["id"]) if active else None
+        name = str(
+            difficulty_cfg.get("name")
+            or f"{difficulty_cfg['drivatar_difficulty']} • {difficulty_cfg.get('steering', 'Padrão')}"
+        )
+        return self.upsert_profile(
+            name=name,
+            drivatar_difficulty=str(difficulty_cfg["drivatar_difficulty"]),
+            assist_preset=str(difficulty_cfg.get("assist_preset", "Personalizada")),
+            braking=str(difficulty_cfg.get("braking", "ABS Ligado")),
+            steering=str(difficulty_cfg.get("steering", "Simulação")),
+            traction_control=str(difficulty_cfg.get("traction_control", "Ligado")),
+            stability_control=str(difficulty_cfg.get("stability_control", "Ligado")),
+            shifting=str(difficulty_cfg.get("shifting", "Automático")),
+            driving_line=str(difficulty_cfg.get("driving_line", "Somente Frenagem")),
+            damage_tire_wear=str(difficulty_cfg.get("damage_tire_wear", "Estético")),
+            rewind=str(difficulty_cfg.get("rewind", "Desligado")),
+            launch_control=str(difficulty_cfg.get("launch_control", "Desligado")),
+            cr_bonus_pct=difficulty_cfg.get("cr_bonus_pct"),
+            is_active=True,
+        )
+
+    def get_active_profile(self) -> dict[str, Any] | None:
+        with self.db.transaction() as conn:
+            row = conn.execute(
+                "SELECT * FROM difficulty_profiles WHERE is_active = 1 ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            return dict(row) if row else None
+
+    def list_profiles(self) -> list[dict[str, Any]]:
+        with self.db.transaction() as conn:
+            rows = conn.execute("SELECT * FROM difficulty_profiles ORDER BY id ASC").fetchall()
+            return [dict(row) for row in rows]
+
+    def assign_profile_to_unassigned_records(self, profile_id: int) -> int:
+        """Backfill all telemetry_records that have no difficulty_profile_id yet."""
+        with self.db.transaction() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE telemetry_records
+                SET difficulty_profile_id = ?
+                WHERE difficulty_profile_id IS NULL
+                """,
+                (profile_id,),
+            )
+            return int(cursor.rowcount)
+
+
+INVALID_CAR_NAMES = {"", "desconhecido", "n/a", "unknown"}
+
+
+class CarRepository:
+    """Persists canonical garage cars, OCR aliases, duplicate resolution, and car merges."""
+
+    def __init__(self, db: DatabaseManager) -> None:
+        self.db = db
+
+    def upsert_car(
+        self,
+        slug: str,
+        name: str,
+        car_class: str | None = None,
+        pi: int | None = None,
+        image_path: str | None = None,
+        notes: str | None = None,
+    ) -> int:
+        now = utc_now_iso()
+        norm_img = normalize_relative_path(image_path)
+        norm_class = car_class.strip().upper() if car_class else None
+        if norm_class == "N/A":
+            norm_class = None
+        with self.db.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO cars (slug, name, car_class, pi, image_path, notes, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(slug) DO UPDATE SET
+                    name = excluded.name,
+                    car_class = COALESCE(excluded.car_class, cars.car_class),
+                    pi = COALESCE(excluded.pi, cars.pi),
+                    image_path = COALESCE(excluded.image_path, cars.image_path),
+                    notes = COALESCE(excluded.notes, cars.notes),
+                    updated_at = excluded.updated_at
+                """,
+                (slug, name.strip(), norm_class, pi, norm_img, notes, now),
+            )
+            row = conn.execute("SELECT id FROM cars WHERE slug = ?", (slug,)).fetchone()
+            return int(row["id"])
+
+    def update_car(
+        self,
+        slug: str,
+        name: str | None = None,
+        car_class: str | None = None,
+        pi: int | None = None,
+        image_path: str | None = None,
+        notes: str | None = None,
+        sync_records: bool = True,
+    ) -> dict[str, Any] | None:
+        existing = self.get_car_by_slug(slug)
+        if existing is None:
+            return None
+        old_name = existing["name"]
+        new_name = name.strip() if name else old_name
+        new_class = car_class.strip().upper() if car_class is not None else existing["car_class"]
+        if new_class in ("", "N/A"):
+            new_class = None
+        new_pi = pi if pi is not None else existing["pi"]
+        new_img = normalize_relative_path(image_path) if image_path is not None else existing["image_path"]
+        new_notes = notes if notes is not None else existing["notes"]
+        now = utc_now_iso()
+
+        with self.db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE cars
+                SET name = ?, car_class = ?, pi = ?, image_path = ?, notes = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (new_name, new_class, new_pi, new_img, new_notes, now, existing["id"]),
+            )
+            if new_name != old_name:
+                old_norm = normalize_car_text(old_name)
+                if old_norm:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO car_aliases (car_id, alias_normalized, alias_raw, source, created_at)
+                        VALUES (?, ?, ?, 'rename', ?)
+                        """,
+                        (existing["id"], old_norm, old_name, now),
+                    )
+            if sync_records:
+                conn.execute(
+                    """
+                    UPDATE telemetry_records
+                    SET car_name = ?,
+                        car_class = COALESCE(?, car_class),
+                        pi = COALESCE(?, pi)
+                    WHERE car_id = ?
+                    """,
+                    (new_name, new_class, new_pi, existing["id"]),
+                )
+            row = conn.execute("SELECT * FROM cars WHERE id = ?", (existing["id"],)).fetchone()
+            return dict(row) if row else None
+
+    def get_car(self, car_id: int) -> dict[str, Any] | None:
+        with self.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM cars WHERE id = ?", (car_id,)).fetchone()
+            return dict(row) if row else None
+
+    def get_car_by_slug(self, slug: str) -> dict[str, Any] | None:
+        with self.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM cars WHERE slug = ?", (slug,)).fetchone()
+            return dict(row) if row else None
+
+    def list_cars(self) -> list[dict[str, Any]]:
+        with self.db.transaction() as conn:
+            rows = conn.execute("SELECT * FROM cars ORDER BY name COLLATE NOCASE ASC").fetchall()
+            return [dict(row) for row in rows]
+
+    def list_aliases(self) -> list[dict[str, Any]]:
+        with self.db.transaction() as conn:
+            rows = conn.execute(
+                """
+                SELECT a.id, a.car_id, a.alias_normalized, a.alias_raw, a.source,
+                       c.name AS car_name, c.slug AS car_slug
+                FROM car_aliases a
+                JOIN cars c ON c.id = a.car_id
+                ORDER BY a.id ASC
+                """
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def add_alias(self, car_id: int, alias_raw: str, source: str = "manual") -> int | None:
+        norm = normalize_car_text(alias_raw)
+        if not norm:
+            return None
+        with self.db.transaction() as conn:
+            cursor = conn.execute(
+                """
+                INSERT OR IGNORE INTO car_aliases (car_id, alias_normalized, alias_raw, source, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (car_id, norm, alias_raw.strip(), source, utc_now_iso()),
+            )
+            if cursor.rowcount == 0:
+                return None
+            return int(cursor.lastrowid)
+
+    def resolve_or_create_car(
+        self,
+        raw_name: str | None,
+        car_class: str | None = None,
+        pi: int | None = None,
+    ) -> int | None:
+        """Resolve an OCR car name via exact name, alias, or compact key; create if unseen."""
+        cleaned = (raw_name or "").strip()
+        norm = normalize_car_text(cleaned)
+        if not norm or norm in INVALID_CAR_NAMES:
+            return None
+        compact = compact_car_key(cleaned)
+
+        cars = self.list_cars()
+        for c in cars:
+            if normalize_car_text(c["name"]) == norm:
+                self._backfill_car_specs(c, car_class, pi)
+                return int(c["id"])
+
+        for alias in self.list_aliases():
+            if alias["alias_normalized"] == norm or compact_car_key(alias["alias_raw"]) == compact:
+                return int(alias["car_id"])
+
+        for c in cars:
+            if compact_car_key(c["name"]) == compact:
+                # Learn the compact OCR spelling as an alias automatically
+                self.add_alias(int(c["id"]), cleaned, source="auto_compact")
+                self._backfill_car_specs(c, car_class, pi)
+                return int(c["id"])
+
+        # Prefer a readable slug and handle rare slug collisions safely
+        base_slug = slugify_car_name(cleaned) or "carro"
+        slug = base_slug
+        existing_slugs = {c["slug"] for c in cars}
+        suffix = 2
+        while slug in existing_slugs:
+            slug = f"{base_slug}_{suffix}"
+            suffix += 1
+        return self.upsert_car(slug=slug, name=cleaned, car_class=car_class, pi=pi)
+
+    def _backfill_car_specs(self, car: dict[str, Any], car_class: str | None, pi: int | None) -> None:
+        norm_class = car_class.strip().upper() if car_class else None
+        if norm_class in ("", "N/A"):
+            norm_class = None
+        need_class = not car.get("car_class") and norm_class is not None
+        need_pi = car.get("pi") is None and pi is not None
+        if need_class or need_pi:
+            with self.db.transaction() as conn:
+                conn.execute(
+                    """
+                    UPDATE cars
+                    SET car_class = COALESCE(car_class, ?),
+                        pi = COALESCE(pi, ?),
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (norm_class, pi, utc_now_iso(), car["id"]),
+                )
+
+    def sync_from_telemetry_records(self) -> int:
+        """Link all telemetry_records with car_id IS NULL to canonical cars."""
+        with self.db.transaction() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, car_name, car_class, pi
+                FROM telemetry_records
+                WHERE car_id IS NULL
+                ORDER BY id ASC
+                """
+            ).fetchall()
+
+        linked = 0
+        for row in rows:
+            car_id = self.resolve_or_create_car(row["car_name"], row["car_class"], row["pi"])
+            if car_id is not None:
+                with self.db.transaction() as conn:
+                    conn.execute(
+                        "UPDATE telemetry_records SET car_id = ? WHERE id = ?",
+                        (car_id, row["id"]),
+                    )
+                linked += 1
+        return linked
+
+    def merge_cars(self, source_car_id: int, target_car_id: int) -> dict[str, Any]:
+        """Atomically merge source car into target car, reassigning races and learning alias."""
+        if source_car_id == target_car_id:
+            raise ValueError("Cannot merge a car into itself.")
+        now = utc_now_iso()
+        with self.db.transaction() as conn:
+            source = conn.execute("SELECT * FROM cars WHERE id = ?", (source_car_id,)).fetchone()
+            target = conn.execute("SELECT * FROM cars WHERE id = ?", (target_car_id,)).fetchone()
+            if source is None or target is None:
+                raise ValueError("Source or target car not found.")
+
+            src_name = str(source["name"])
+            tgt_name = str(target["name"])
+            tgt_class = target["car_class"] or source["car_class"]
+            tgt_pi = target["pi"] if target["pi"] is not None else source["pi"]
+            tgt_img = target["image_path"] or source["image_path"]
+
+            cursor = conn.execute(
+                """
+                UPDATE telemetry_records
+                SET car_id = ?,
+                    car_name = ?,
+                    car_class = COALESCE(car_class, ?),
+                    pi = COALESCE(pi, ?)
+                WHERE car_id = ?
+                """,
+                (target_car_id, tgt_name, tgt_class, tgt_pi, source_car_id),
+            )
+            moved_records = int(cursor.rowcount)
+
+            conn.execute(
+                "UPDATE car_aliases SET car_id = ? WHERE car_id = ?",
+                (target_car_id, source_car_id),
+            )
+            src_norm = normalize_car_text(src_name)
+            if src_norm:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO car_aliases (car_id, alias_normalized, alias_raw, source, created_at)
+                    VALUES (?, ?, ?, 'merge', ?)
+                    """,
+                    (target_car_id, src_norm, src_name, now),
+                )
+
+            conn.execute(
+                """
+                UPDATE cars
+                SET car_class = ?, pi = ?, image_path = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (tgt_class, tgt_pi, tgt_img, now, target_car_id),
+            )
+            conn.execute("DELETE FROM cars WHERE id = ?", (source_car_id,))
+            updated = conn.execute("SELECT * FROM cars WHERE id = ?", (target_car_id,)).fetchone()
+
+        return {
+            "merged_from": src_name,
+            "target": dict(updated),
+            "moved_records": moved_records,
+        }
