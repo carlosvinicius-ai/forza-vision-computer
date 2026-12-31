@@ -17,6 +17,8 @@ class TelemetryRecord:
     pi: str
     tempo: str
     screenshot_path: str
+    melhor_volta: str | None = None
+    voltas: int | None = None
     data_hora: str = field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 
     def position_int(self) -> int | None:
@@ -47,5 +49,7 @@ class TelemetryRecord:
             "classe": self.classe,
             "pi": self.pi,
             "tempo": self.tempo,
+            "melhor_volta": self.melhor_volta or "",
+            "voltas": self.voltas,
             "screenshot_path": self.screenshot_path,
         }

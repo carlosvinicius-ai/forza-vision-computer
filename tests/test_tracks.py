@@ -88,6 +88,16 @@ class TestTracksCatalogAndMatcher(unittest.TestCase):
         self.assertFalse(miss.matched)
         self.assertIsNone(miss.track_id)
 
+        # Tracks that only share generic prefix "Circuito de ..." must NEVER false-match
+        self.tracks.upsert_track(
+            slug="circuito_de_daikoku",
+            name="Circuito de Daikoku",
+            race_type="Corrida de Estrada",
+        )
+        matcher.reload()
+        edo_miss = matcher.match("Circuito de Edo")
+        self.assertFalse(edo_miss.matched)
+
     def test_sync_catalog_and_backfill_links_known_and_flags_unknown(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

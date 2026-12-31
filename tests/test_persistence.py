@@ -8,8 +8,10 @@ from pathlib import Path
 
 from src.persistence import (
     SCHEMA_VERSION,
+    CarRepository,
     DatabaseManager,
     DatasetRepository,
+    DifficultyProfileRepository,
     ExperimentRunRepository,
     TelemetryRepository,
 )
@@ -193,6 +195,127 @@ class TestSQLitePersistence(unittest.TestCase):
             self.assertEqual(version, SCHEMA_VERSION)
             self.assertTrue(db_path.exists())
             self.assertTrue(file_db.check_integrity()["ok"])
+
+    def test_difficulty_profiles_backfill_and_active_switch(self) -> None:
+        diff_repo = DifficultyProfileRepository(self.db)
+        run_id = self.runs.start_run("forza_telemetry", "live", {})
+
+        # Historical race without difficulty_profile_id
+        old_rec = self.telemetry.insert_record(
+            run_id=run_id,
+            source_type="live",
+            captured_at="2026-06-05 10:00:00",
+            track_name="Circuito de Daikoku",
+            player_name="CarlinCarlinhus",
+            car_name="Mazda MX-5 RF",
+        )
+        self.assertIsNotNone(old_rec)
+
+        hist_id = diff_repo.upsert_profile(
+            name="Muito Talento • Simulação",
+            drivatar_difficulty="Muito Talento",
+            assist_preset="Personalizada",
+            braking="ABS Ligado",
+            steering="Simulação",
+            traction_control="Ligado",
+            stability_control="Ligado",
+            shifting="Automático",
+            driving_line="Somente Frenagem",
+            damage_tire_wear="Estético",
+            rewind="Desligado",
+            launch_control="Desligado",
+            cr_bonus_pct=25,
+            is_active=False,
+        )
+        updated = diff_repo.assign_profile_to_unassigned_records(hist_id)
+        self.assertEqual(updated, 1)
+
+        # Activate new profile (Experiente) for upcoming races
+        active_id = diff_repo.sync_active_from_config(
+            {
+                "name": "Experiente • Simulação",
+                "drivatar_difficulty": "Experiente",
+                "assist_preset": "Personalizada",
+                "braking": "ABS Ligado",
+                "steering": "Simulação",
+                "traction_control": "Ligado",
+                "stability_control": "Ligado",
+                "shifting": "Automático",
+                "driving_line": "Somente Frenagem",
+                "damage_tire_wear": "Estético",
+                "rewind": "Desligado",
+                "launch_control": "Desligado",
+            }
+        )
+        self.assertIsNotNone(active_id)
+        active = diff_repo.get_active_profile()
+        self.assertIsNotNone(active)
+        assert active is not None
+        self.assertEqual(active["drivatar_difficulty"], "Experiente")
+
+        new_rec = self.telemetry.insert_record(
+            run_id=run_id,
+            source_type="live",
+            captured_at="2026-06-06 10:00:00",
+            track_name="Circuito de Daikoku",
+            player_name="CarlinCarlinhus",
+            car_name="Ford GT 2017",
+            difficulty_profile_id=active_id,
+        )
+        self.assertIsNotNone(new_rec)
+
+        records = self.telemetry.list_records(run_id=run_id)
+        self.assertEqual(records[0]["difficulty_profile_id"], hist_id)
+        self.assertEqual(records[1]["difficulty_profile_id"], active_id)
+
+    def test_car_repository_resolves_compact_duplicates_and_merges_atomically(self) -> None:
+        car_repo = CarRepository(self.db)
+        run_id = self.runs.start_run("forza_telemetry", "live", {})
+
+        c1 = car_repo.upsert_car(slug="lancer_mr_2004", name="Lancer MR 2004", car_class="B", pi=555)
+        # Compact duplicate spelling automatically resolves to the same car + learns alias
+        resolved = car_repo.resolve_or_create_car("LancerMR2004", car_class="B", pi=555)
+        self.assertEqual(resolved, c1)
+
+        # Distinct manual duplicate to test explicit merge
+        c2 = car_repo.upsert_car(slug="peugeot_207s", name="Peugeot 207S", car_class="A", pi=632)
+        c3 = car_repo.upsert_car(slug="peugeot_207_super_2000", name="Peugeot 207 Super 2000", car_class="A", pi=632)
+        r_id = self.telemetry.insert_record(
+            run_id=run_id,
+            source_type="live",
+            captured_at="2026-06-10 10:00:00",
+            track_name="Circuito de Edo",
+            player_name="CarlinCarlinhus",
+            car_name="Peugeot 207S",
+            car_id=c2,
+        )
+        res = car_repo.merge_cars(c2, c3)
+        self.assertEqual(res["moved_records"], 1)
+        self.assertIsNone(car_repo.get_car(c2))
+        updated_rec = self.telemetry.get_record(r_id)
+        self.assertEqual(updated_rec["car_id"], c3)
+        self.assertEqual(updated_rec["car_name"], "Peugeot 207 Super 2000")
+        # Future OCR reading old name resolves straight into canonical car
+        self.assertEqual(car_repo.resolve_or_create_car("Peugeot 207S"), c3)
+
+    def test_telemetry_update_record_whitelists_editable_fields(self) -> None:
+        run_id = self.runs.start_run("forza_telemetry", "live", {})
+        rec_id = self.telemetry.insert_record(
+            run_id=run_id,
+            source_type="live",
+            captured_at="2026-06-11 10:00:00",
+            track_name="Circuito X",
+            player_name="CarlinCarlinhus",
+            car_name="GR86",
+            final_time="04:00.000",
+        )
+        updated = self.telemetry.update_record(
+            rec_id,
+            {"best_lap_time": "00:50.000", "laps_count": 4, "position_int": 2, "position_raw": "02"},
+        )
+        self.assertEqual(updated["best_lap_time"], "00:50.000")
+        self.assertEqual(updated["laps_count"], 4)
+        self.assertEqual(updated["position_int"], 2)
 
 
 if __name__ == "__main__":

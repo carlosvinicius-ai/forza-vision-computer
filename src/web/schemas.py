@@ -1,4 +1,4 @@
-"""Pydantic request/response schemas for the CV Lab FastAPI backend."""
+"""Pydantic request/response schemas for the APEX TELEMETRY FastAPI backend."""
 
 from __future__ import annotations
 
@@ -32,6 +32,37 @@ class TrackUpdateRequest(BaseModel):
 class LinkTrackRequest(BaseModel):
     slug: str = Field(..., min_length=1)
     learn_alias: bool = True
+
+
+class RaceUpdateRequest(BaseModel):
+    track_slug: str | None = None
+    position_int: int | None = Field(default=None, ge=1, le=12)
+    car_name: str | None = None
+    car_class: str | None = None
+    pi: int | None = Field(default=None, ge=100, le=999)
+    final_time: str | None = None
+    best_lap_time: str | None = None
+    laps_count: int | None = Field(default=None, ge=1, le=100)
+    difficulty_profile_id: int | None = None
+    learn_track_alias: bool = False
+
+
+class CarCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    car_class: str | None = None
+    pi: int | None = Field(default=None, ge=100, le=999)
+    notes: str | None = None
+
+
+class CarUpdateRequest(BaseModel):
+    name: str | None = None
+    car_class: str | None = None
+    pi: int | None = Field(default=None, ge=100, le=999)
+    notes: str | None = None
+
+
+class CarMergeRequest(BaseModel):
+    source_slug: str = Field(..., min_length=1)
 
 
 class SimulationRunRequest(BaseModel):

@@ -1,6 +1,8 @@
 from src.persistence.database import DatabaseManager
 from src.persistence.repositories import (
+    CarRepository,
     DatasetRepository,
+    DifficultyProfileRepository,
     ExperimentRunRepository,
     TelemetryRepository,
     TrackRepository,
@@ -14,4 +16,6 @@ __all__ = [
     "TelemetryRepository",
     "DatasetRepository",
     "TrackRepository",
+    "DifficultyProfileRepository",
+    "CarRepository",
 ]

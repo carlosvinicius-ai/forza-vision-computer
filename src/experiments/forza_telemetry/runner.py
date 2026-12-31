@@ -21,8 +21,10 @@ from src.experiments.forza_telemetry.track_matcher import TrackMatcher
 from src.models.detectors import OpenCVRaceDetector
 from src.models.ocr import EasyOCRProvider, GoogleVisionOCRProvider, RapidOCRProvider
 from src.persistence import (
+    CarRepository,
     DatabaseManager,
     DatasetRepository,
+    DifficultyProfileRepository,
     ExperimentRunRepository,
     TelemetryRepository,
     TrackRepository,
@@ -78,6 +80,9 @@ def run_live(config_path: str | Path | None = None) -> None:
     telemetry_repo = TelemetryRepository(db)
     dataset_repo = DatasetRepository(db)
     track_repo = TrackRepository(db)
+    car_repo = CarRepository(db)
+    difficulty_repo = DifficultyProfileRepository(db)
+    active_difficulty_id = difficulty_repo.sync_active_from_config(config.get("difficulty"))
     track_matcher = TrackMatcher(
         track_repo,
         fuzzy_threshold=float(config.get("track_match_threshold", 0.78)),
@@ -131,6 +136,8 @@ def run_live(config_path: str | Path | None = None) -> None:
         use_extraction_graph=bool(config.get("use_extraction_graph", True)),
         table_height_multiplier=float(config.get("table_height_multiplier", 14.2)),
         max_extraction_retries=1,
+        difficulty_profile_id=active_difficulty_id,
+        car_repo=car_repo,
     )
 
     print("\n[Inicialização] Todos os módulos carregados com sucesso!")
@@ -202,6 +209,9 @@ def run_simulation(config_path: str | Path | None = None) -> int:
     telemetry_repo = TelemetryRepository(db)
     dataset_repo = DatasetRepository(db)
     track_repo = TrackRepository(db)
+    car_repo = CarRepository(db)
+    difficulty_repo = DifficultyProfileRepository(db)
+    active_difficulty_id = difficulty_repo.sync_active_from_config(config.get("difficulty"))
     track_matcher = TrackMatcher(
         track_repo,
         fuzzy_threshold=float(config.get("track_match_threshold", 0.78)),
@@ -255,6 +265,8 @@ def run_simulation(config_path: str | Path | None = None) -> int:
         use_extraction_graph=bool(config.get("use_extraction_graph", True)),
         table_height_multiplier=float(config.get("table_height_multiplier", 14.2)),
         max_extraction_retries=1,
+        difficulty_profile_id=active_difficulty_id,
+        car_repo=car_repo,
     )
 
     input_dir = Path(sim_cfg.get("input_images_dir", "images/final_race"))

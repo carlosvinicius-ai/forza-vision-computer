@@ -1,6 +1,6 @@
 """Versioned SQLite schema definitions for the Computer Vision Lab."""
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 
 SCHEMA_V1_STATEMENTS = [
     """
@@ -157,6 +157,84 @@ SCHEMA_V2_STATEMENTS = [
     """,
 ]
 
+SCHEMA_V3_STATEMENTS = [
+    """
+    CREATE TABLE IF NOT EXISTS difficulty_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        drivatar_difficulty TEXT NOT NULL,
+        assist_preset TEXT NOT NULL,
+        braking TEXT NOT NULL,
+        steering TEXT NOT NULL,
+        traction_control TEXT NOT NULL,
+        stability_control TEXT NOT NULL,
+        shifting TEXT NOT NULL,
+        driving_line TEXT NOT NULL,
+        damage_tire_wear TEXT NOT NULL,
+        rewind TEXT NOT NULL,
+        launch_control TEXT NOT NULL,
+        cr_bonus_pct INTEGER,
+        is_active INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """,
+    """
+    ALTER TABLE telemetry_records
+    ADD COLUMN difficulty_profile_id INTEGER REFERENCES difficulty_profiles(id) ON DELETE SET NULL
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS idx_telemetry_difficulty_profile_id
+    ON telemetry_records (difficulty_profile_id)
+    """,
+]
+
+SCHEMA_V4_STATEMENTS = [
+    """
+    CREATE TABLE IF NOT EXISTS cars (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL UNIQUE,
+        car_class TEXT,
+        pi INTEGER,
+        image_path TEXT,
+        notes TEXT,
+        updated_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS car_aliases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        car_id INTEGER NOT NULL,
+        alias_normalized TEXT NOT NULL UNIQUE,
+        alias_raw TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'manual',
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (car_id) REFERENCES cars(id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS idx_car_aliases_car_id
+    ON car_aliases (car_id)
+    """,
+    """
+    ALTER TABLE telemetry_records
+    ADD COLUMN best_lap_time TEXT
+    """,
+    """
+    ALTER TABLE telemetry_records
+    ADD COLUMN laps_count INTEGER
+    """,
+    """
+    ALTER TABLE telemetry_records
+    ADD COLUMN car_id INTEGER REFERENCES cars(id) ON DELETE SET NULL
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS idx_telemetry_car_id
+    ON telemetry_records (car_id)
+    """,
+]
+
 MIGRATIONS = {
     1: (
         "Initial CV lab schema (experiment_runs, telemetry_records, dataset_samples, run_metrics)",
@@ -165,5 +243,13 @@ MIGRATIONS = {
     2: (
         "Add tracks catalog, track_aliases, and telemetry track resolution columns",
         SCHEMA_V2_STATEMENTS,
+    ),
+    3: (
+        "Add difficulty_profiles table and telemetry_records.difficulty_profile_id",
+        SCHEMA_V3_STATEMENTS,
+    ),
+    4: (
+        "Add cars catalog, car_aliases, and telemetry best_lap_time, laps_count, car_id columns",
+        SCHEMA_V4_STATEMENTS,
     ),
 }

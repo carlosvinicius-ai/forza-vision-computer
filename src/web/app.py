@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from src.core.config import load_experiment_config
 from src.core.preprocessing import OpenCVImagePreprocessor
 from src.experiments.forza_agent_graph import ForzaExtractionGraph
-from src.experiments.forza_telemetry.parser import ForzaTelemetryParser
+from src.experiments.forza_telemetry.parser import ForzaTelemetryParser, estimate_laps_count
 from src.experiments.forza_telemetry.track_matcher import (
     TrackMatcher,
     normalize_track_text,
@@ -26,12 +26,23 @@ from src.experiments.forza_telemetry.track_matcher import (
 )
 from src.models.detectors import OpenCVRaceDetector, PlayerRowDetector
 from src.models.ocr import EasyOCRProvider, RapidOCRProvider
-from src.persistence import DatabaseManager, TelemetryRepository, TrackRepository
+from src.persistence import (
+    CarRepository,
+    DatabaseManager,
+    DifficultyProfileRepository,
+    TelemetryRepository,
+    TrackRepository,
+)
 from src.persistence.analytics import TelemetryAnalyticsRepository
+from src.persistence.repositories import slugify_car_name
 from src.web.live_monitor import LiveMonitorManager
 from src.web.schemas import (
+    CarCreateRequest,
+    CarMergeRequest,
+    CarUpdateRequest,
     LinkTrackRequest,
     MonitorStartRequest,
+    RaceUpdateRequest,
     SimulationRunRequest,
     TrackCreateRequest,
     TrackUpdateRequest,
@@ -72,6 +83,14 @@ def create_app(
         version="2.0.0",
         description="Painel pessoal de telemetria, captura automática Box / Pit Wall, circuitos e análise de capturas.",
     )
+
+    @app.middleware("http")
+    async def no_stale_static_cache(request, call_next):
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+        return response
 
     # Lazy-cached models so startup is instant and inspector runs reuse loaded weights
     _model_lock = threading.Lock()
@@ -119,6 +138,8 @@ def create_app(
         clean = rel_path.replace("\\", "/").lstrip("/")
         if clean.startswith("images/tracks/"):
             return f"/media/tracks/{clean.removeprefix('images/tracks/')}"
+        if clean.startswith("images/cars/"):
+            return f"/media/cars/{clean.removeprefix('images/cars/')}"
         if clean.startswith("images/final_race/"):
             return f"/media/final_race/{clean.removeprefix('images/final_race/')}"
         if clean.startswith("images/captures/"):
@@ -130,6 +151,7 @@ def create_app(
     # Safe static mounts for media directories that exist
     for mount_name, rel_dir in (
         ("tracks", "images/tracks"),
+        ("cars", "images/cars"),
         ("final_race", "images/final_race"),
         ("captures", "images/captures"),
         ("dataset", "dataset"),
@@ -367,6 +389,208 @@ def create_app(
                 track_repo.mark_progress(track["id"], completed=True, won=(rec["position_int"] == 1))
 
             return {"ok": True, "record_id": record_id, "track_slug": track["slug"], "track_name": track["name"]}
+        finally:
+            db.close()
+
+    @app.get("/api/difficulty-profiles")
+    def api_list_difficulty_profiles() -> dict[str, Any]:
+        db = get_db("live")
+        try:
+            repo = DifficultyProfileRepository(db)
+            return {"profiles": repo.list_profiles()}
+        finally:
+            db.close()
+
+    @app.put("/api/races/{record_id}")
+    def api_update_race(record_id: int, payload: RaceUpdateRequest) -> dict[str, Any]:
+        db = get_db("live")
+        try:
+            tel_repo = TelemetryRepository(db)
+            track_repo = TrackRepository(db)
+            car_repo = CarRepository(db)
+            existing = tel_repo.get_record(record_id)
+            if existing is None:
+                raise HTTPException(status_code=404, detail=f"Corrida id={record_id} não encontrada.")
+
+            fields: dict[str, Any] = {}
+            resolved_track_name = existing["track_name"]
+
+            if payload.track_slug:
+                track = track_repo.get_track_by_slug(payload.track_slug)
+                if track is None:
+                    raise HTTPException(status_code=404, detail=f"Circuito '{payload.track_slug}' não encontrado.")
+                fields["track_id"] = track["id"]
+                fields["track_match_confidence"] = 1.0
+                fields["needs_track_review"] = 0
+                resolved_track_name = track["name"]
+                if payload.learn_track_alias and existing["track_name"]:
+                    norm = normalize_track_text(existing["track_name"])
+                    if norm:
+                        track_repo.add_alias(track["id"], norm, existing["track_name"], source="web_edit")
+
+            if payload.position_int is not None:
+                fields["position_int"] = payload.position_int
+                fields["position_raw"] = f"{payload.position_int:02d}"
+
+            if payload.car_class is not None:
+                cls_val = payload.car_class.strip().upper()
+                fields["car_class"] = None if cls_val in ("", "N/A") else cls_val
+
+            if payload.pi is not None:
+                fields["pi"] = payload.pi
+
+            if payload.car_name is not None and payload.car_name.strip():
+                car_name = payload.car_name.strip()
+                fields["car_name"] = car_name
+                car_id = car_repo.resolve_or_create_car(
+                    car_name,
+                    car_class=fields.get("car_class", existing.get("car_class")),
+                    pi=fields.get("pi", existing.get("pi")),
+                )
+                fields["car_id"] = car_id
+
+            if payload.final_time is not None:
+                fields["final_time"] = payload.final_time.strip() or existing["final_time"]
+
+            if payload.best_lap_time is not None:
+                fields["best_lap_time"] = payload.best_lap_time.strip() or None
+
+            if payload.laps_count is not None:
+                fields["laps_count"] = payload.laps_count
+            elif payload.best_lap_time is not None or payload.final_time is not None or payload.track_slug:
+                est_laps = estimate_laps_count(
+                    fields.get("final_time", existing.get("final_time")),
+                    fields.get("best_lap_time", existing.get("best_lap_time")),
+                    resolved_track_name,
+                )
+                if est_laps is not None:
+                    fields["laps_count"] = est_laps
+
+            if payload.difficulty_profile_id is not None:
+                fields["difficulty_profile_id"] = payload.difficulty_profile_id
+
+            updated = tel_repo.update_record(record_id, fields)
+            assert updated is not None
+
+            target_track_id = updated.get("track_id")
+            if target_track_id and updated.get("is_valid") == 1:
+                track_repo.mark_progress(
+                    int(target_track_id),
+                    completed=True,
+                    won=(updated.get("position_int") == 1),
+                )
+
+            analytics = TelemetryAnalyticsRepository(db, workspace_root=root)
+            enriched = next(
+                (r for r in analytics.list_races_enriched(limit=500) if r["id"] == record_id),
+                updated,
+            )
+            enriched["screenshot_url"] = _safe_media_url(enriched.get("screenshot_path"))
+            return {"ok": True, "race": enriched}
+        finally:
+            db.close()
+
+    # ================= GARAGE / CARS =================
+    @app.get("/api/cars")
+    def api_list_cars(
+        q: str | None = Query(default=None),
+        car_class: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        db = get_db("live")
+        try:
+            car_repo = CarRepository(db)
+            car_repo.sync_from_telemetry_records()
+            analytics = TelemetryAnalyticsRepository(db, workspace_root=root)
+            cars = analytics.list_garage_cars(query=q, car_class=car_class)
+            for c in cars:
+                c["image_url"] = _safe_media_url(c.get("image_path"))
+            all_classes = sorted({c["car_class"] for c in car_repo.list_cars() if c.get("car_class")})
+            return {"cars": cars, "classes": all_classes}
+        finally:
+            db.close()
+
+    @app.post("/api/cars", status_code=201)
+    def api_create_car(payload: CarCreateRequest) -> dict[str, Any]:
+        name = payload.name.strip()
+        slug = slugify_car_name(name) or "carro"
+        db = get_db("live")
+        try:
+            repo = CarRepository(db)
+            if repo.get_car_by_slug(slug) is not None:
+                raise HTTPException(status_code=409, detail=f"O carro '{name}' já está cadastrado.")
+            repo.upsert_car(
+                slug=slug,
+                name=name,
+                car_class=payload.car_class,
+                pi=payload.pi,
+                notes=payload.notes,
+            )
+            created = repo.get_car_by_slug(slug)
+            assert created is not None
+            created["image_url"] = _safe_media_url(created.get("image_path"))
+            return created
+        finally:
+            db.close()
+
+    @app.put("/api/cars/{slug}")
+    def api_update_car(slug: str, payload: CarUpdateRequest) -> dict[str, Any]:
+        db = get_db("live")
+        try:
+            repo = CarRepository(db)
+            updated = repo.update_car(
+                slug=slug,
+                name=payload.name,
+                car_class=payload.car_class,
+                pi=payload.pi,
+                notes=payload.notes,
+                sync_records=True,
+            )
+            if updated is None:
+                raise HTTPException(status_code=404, detail=f"Carro '{slug}' não encontrado.")
+            updated["image_url"] = _safe_media_url(updated.get("image_path"))
+            return updated
+        finally:
+            db.close()
+
+    @app.post("/api/cars/{slug}/image")
+    async def api_upload_car_image(slug: str, file: UploadFile = File(...)) -> dict[str, Any]:
+        cars_dir = root / "images" / "cars"
+        cars_dir.mkdir(parents=True, exist_ok=True)
+        suffix = Path(file.filename or "car.png").suffix.lower()
+        if suffix not in (".png", ".jpg", ".jpeg", ".webp"):
+            suffix = ".png"
+        out_file = cars_dir / f"{slug}{suffix}"
+        with out_file.open("wb") as handle:
+            shutil.copyfileobj(file.file, handle)
+        rel_path = f"images/cars/{out_file.name}"
+        db = get_db("live")
+        try:
+            repo = CarRepository(db)
+            updated = repo.update_car(slug=slug, image_path=rel_path, sync_records=False)
+            if updated is None:
+                raise HTTPException(status_code=404, detail=f"Carro '{slug}' não encontrado.")
+            updated["image_url"] = _safe_media_url(updated.get("image_path"))
+            return updated
+        finally:
+            db.close()
+
+    @app.post("/api/cars/{slug}/merge")
+    def api_merge_cars(slug: str, payload: CarMergeRequest) -> dict[str, Any]:
+        db = get_db("live")
+        try:
+            repo = CarRepository(db)
+            target = repo.get_car_by_slug(slug)
+            source = repo.get_car_by_slug(payload.source_slug)
+            if target is None:
+                raise HTTPException(status_code=404, detail=f"Carro destino '{slug}' não encontrado.")
+            if source is None:
+                raise HTTPException(status_code=404, detail=f"Carro origem '{payload.source_slug}' não encontrado.")
+            try:
+                result = repo.merge_cars(int(source["id"]), int(target["id"]))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            result["target"]["image_url"] = _safe_media_url(result["target"].get("image_path"))
+            return result
         finally:
             db.close()
 

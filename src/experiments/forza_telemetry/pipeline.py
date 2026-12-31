@@ -8,10 +8,15 @@ from typing import Any
 from src.core.contracts import Detector, FrameSource, ImagePreprocessor, OCRProvider
 from src.core.storage import ArtifactStorage
 from src.experiments.forza_telemetry.entities import TelemetryRecord
-from src.experiments.forza_telemetry.parser import ForzaTelemetryParser
+from src.experiments.forza_telemetry.parser import ForzaTelemetryParser, estimate_laps_count
 from src.experiments.forza_telemetry.track_matcher import TrackMatcher
 from src.models.detectors.player_row_detector import PlayerRowDetector
-from src.persistence.repositories import DatasetRepository, TelemetryRepository, TrackRepository
+from src.persistence.repositories import (
+    CarRepository,
+    DatasetRepository,
+    TelemetryRepository,
+    TrackRepository,
+)
 
 DEFAULT_TABLE_HEIGHT_MULTIPLIER = 14.2
 
@@ -45,6 +50,8 @@ class ForzaTelemetryPipeline:
         table_height_multiplier: float = DEFAULT_TABLE_HEIGHT_MULTIPLIER,
         max_extraction_retries: int = 0,
         player_row_detector: PlayerRowDetector | None = None,
+        difficulty_profile_id: int | None = None,
+        car_repo: CarRepository | None = None,
     ) -> None:
         self.run_id = run_id
         self.source_type = source_type
@@ -70,6 +77,8 @@ class ForzaTelemetryPipeline:
         self.table_height_multiplier = table_height_multiplier
         self.max_extraction_retries = max_extraction_retries
         self.player_row_detector = player_row_detector
+        self.difficulty_profile_id = difficulty_profile_id
+        self.car_repo = car_repo
 
         self.extraction_graph: Any = None
         if self.use_extraction_graph:
@@ -179,6 +188,7 @@ class ForzaTelemetryPipeline:
             return False
 
         screenshot_path = self.storage.save_capture(fresh_frame, captures_dir=self.captures_dir)
+        best_lap_val = (telemetry_data.get("melhor_volta") or "").strip() or None
         record = TelemetryRecord(
             pista=telemetry_data["pista"],
             posicao=telemetry_data["posicao"],
@@ -188,6 +198,7 @@ class ForzaTelemetryPipeline:
             pi=telemetry_data["pi"],
             tempo=telemetry_data["tempo"],
             screenshot_path=screenshot_path,
+            melhor_volta=best_lap_val,
         )
 
         track_id: int | None = None
@@ -204,6 +215,21 @@ class ForzaTelemetryPipeline:
             else:
                 needs_track_review = True
                 track_confidence = match.confidence if match.confidence > 0 else None
+
+        laps_count = estimate_laps_count(
+            final_time=record.tempo,
+            best_lap_time=best_lap_val,
+            track_name=canonical_track_name or record.pista,
+        )
+        record.voltas = laps_count
+
+        car_id: int | None = None
+        if self.car_repo is not None:
+            car_id = self.car_repo.resolve_or_create_car(
+                record.carro,
+                car_class=record.normalized_class(),
+                pi=record.pi_int(),
+            )
 
         record_id = self.telemetry_repo.insert_record(
             run_id=self.run_id,
@@ -222,6 +248,10 @@ class ForzaTelemetryPipeline:
             track_id=track_id,
             track_match_confidence=track_confidence,
             needs_track_review=needs_track_review,
+            difficulty_profile_id=self.difficulty_profile_id,
+            best_lap_time=best_lap_val,
+            laps_count=laps_count,
+            car_id=car_id,
         )
 
         if track_id is not None and self.track_repo is not None and self.update_track_progress:

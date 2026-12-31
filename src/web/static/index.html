@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>APEX TELEMETRY — Telemetria Automotiva</title>
-  <link rel="stylesheet" href="/static/assets/tokens.css" />
-  <link rel="stylesheet" href="/static/assets/background.css" />
-  <link rel="stylesheet" href="/static/assets/typography.css" />
-  <link rel="stylesheet" href="/static/assets/components.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none'%3E%3Crect width='28' height='28' rx='6' fill='%2308090c'/%3E%3Cpath d='M5 21L13.2 7.2C14.1 5.7 16.3 5.8 17.1 7.4L23 21' stroke='%23F8FAFC' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='15' cy='14.5' r='2.4' fill='%23E11D48'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/assets/tokens.css?v=2.2" />
+  <link rel="stylesheet" href="/static/assets/background.css?v=2.2" />
+  <link rel="stylesheet" href="/static/assets/typography.css?v=2.2" />
+  <link rel="stylesheet" href="/static/assets/components.css?v=2.2" />
 </head>
 <body>
   <!-- ======================================================================
@@ -193,6 +194,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><circle cx="3" cy="17" r="2"/><circle cx="21" cy="7" r="2"/></svg>
           <span>Circuitos</span>
         </button>
+        <button type="button" class="nav-item" data-tab="garage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14M6 17v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6l2-5h14l2 5v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2"/><circle cx="7.5" cy="14" r="1.2"/><circle cx="16.5" cy="14" r="1.2"/></svg>
+          <span>Garagem</span>
+        </button>
         <button type="button" class="nav-item" data-tab="races">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
           <span>Histórico</span>
@@ -342,6 +347,21 @@
               </div>
             </div>
 
+            <div class="monitor-score-strip">
+              <div class="mini-stat">
+                <div class="mini-stat-label">Pontuação</div>
+                <div class="mini-stat-value tabular" id="mon-reward-score" style="font-size:18px">0</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-label">Bloqueados</div>
+                <div class="mini-stat-value tabular" id="mon-struct-rej" style="font-size:18px">0</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-label">Meta ativa</div>
+                <div class="mini-stat-value tabular" id="mon-eff-thr" style="font-size:18px">55%</div>
+              </div>
+            </div>
+
             <details class="advanced-settings">
               <summary>Ajustes avançados</summary>
               <div class="advanced-body">
@@ -437,6 +457,32 @@
         <div id="tracks-grid" class="tracks-grid"></div>
       </section>
 
+      <!-- TAB 3B: GARAGEM -->
+      <section id="tab-garage" class="tab-panel">
+        <div class="toolbar">
+          <div class="filters">
+            <input id="garage-search" type="search" placeholder="Buscar carro..." />
+            <select id="garage-class-filter">
+              <option value="ALL">Todas as classes</option>
+              <option value="D">Classe D</option>
+              <option value="C">Classe C</option>
+              <option value="B">Classe B</option>
+              <option value="A">Classe A</option>
+              <option value="S1">Classe S1</option>
+              <option value="S2">Classe S2</option>
+              <option value="X">Classe X</option>
+            </select>
+            <label class="checkbox-inline">
+              <input id="garage-only-dups" type="checkbox" />
+              Possíveis duplicatas
+            </label>
+          </div>
+          <button type="button" id="btn-new-car" class="btn btn-primary">+ Novo Carro</button>
+        </div>
+
+        <div id="garage-grid" class="garage-grid"></div>
+      </section>
+
       <!-- TAB 4: HISTÓRICO -->
       <section id="tab-races" class="tab-panel">
         <div class="toolbar">
@@ -466,7 +512,8 @@
                   <th>Classe / PI</th>
                   <th>Tempo</th>
                   <th>Média</th>
-                  <th>Ação</th>
+                  <th>Dificuldade</th>
+                  <th>Ações</th>
                 </tr>
               </thead>
               <tbody id="races-tbody"></tbody>
@@ -657,6 +704,162 @@
     </div>
   </div>
 
+  <!-- MODAL: EDIT RACE -->
+  <div id="race-edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="race-edit-title">
+    <div class="modal-backdrop" id="race-edit-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="race-edit-title">Editar Corrida</h3>
+        <button type="button" class="icon-btn" id="race-edit-close" aria-label="Fechar">&times;</button>
+      </div>
+      <form id="race-edit-form" class="modal-body">
+        <input type="hidden" id="re-id" value="" />
+
+        <div class="field">
+          <label for="re-track-select">Circuito</label>
+          <select id="re-track-select"></select>
+        </div>
+
+        <label class="checkbox-inline">
+          <input id="re-learn-alias" type="checkbox" checked />
+          Memorizar o nome lido anteriormente para este circuito
+        </label>
+
+        <div class="grid-2-tight">
+          <div class="field">
+            <label for="re-position">Posição (1 a 12)</label>
+            <input id="re-position" type="number" min="1" max="12" />
+          </div>
+          <div class="field">
+            <label for="re-diff-select">Dificuldade</label>
+            <select id="re-diff-select"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="re-car-name">Carro</label>
+          <input id="re-car-name" type="text" required />
+        </div>
+
+        <div class="grid-2-tight">
+          <div class="field">
+            <label for="re-class-select">Classe</label>
+            <select id="re-class-select">
+              <option value="D">D</option>
+              <option value="C">C</option>
+              <option value="B">B</option>
+              <option value="A">A</option>
+              <option value="S1">S1</option>
+              <option value="S2">S2</option>
+              <option value="X">X</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="re-pi">PI (100 a 999)</label>
+            <input id="re-pi" type="number" min="100" max="999" />
+          </div>
+        </div>
+
+        <div class="grid-2-tight">
+          <div class="field">
+            <label for="re-final-time">Tempo final</label>
+            <input id="re-final-time" type="text" placeholder="Ex.: 04:06.780" />
+          </div>
+          <div class="field">
+            <label for="re-best-lap">Melhor volta (opcional)</label>
+            <input id="re-best-lap" type="text" placeholder="Ex.: 01:59.987" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="re-laps">Voltas (calculado automaticamente se deixar em branco)</label>
+          <input id="re-laps" type="number" min="1" max="100" placeholder="Ex.: 3" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="race-edit-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CAR STATS POPUP -->
+  <div id="car-detail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="car-detail-title">
+    <div class="modal-backdrop" id="car-detail-backdrop"></div>
+    <div class="modal-dialog modal-wide" style="max-width:680px">
+      <div class="modal-header">
+        <h3 id="car-detail-title">Detalhes do Carro</h3>
+        <button type="button" class="icon-btn" id="car-detail-close" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body" id="car-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT CAR -->
+  <div id="car-form-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="car-form-title">
+    <div class="modal-backdrop" id="car-form-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="car-form-title">Novo Carro</h3>
+        <button type="button" class="icon-btn" id="car-form-close" aria-label="Fechar">&times;</button>
+      </div>
+      <form id="car-form" class="modal-body">
+        <input type="hidden" id="cf-mode" value="create" />
+        <input type="hidden" id="cf-slug" value="" />
+
+        <div class="field">
+          <label for="cf-name">Nome do carro *</label>
+          <input id="cf-name" type="text" required placeholder="Ex.: Lancer MR 2004" />
+        </div>
+
+        <div class="grid-2-tight">
+          <div class="field">
+            <label for="cf-class-select">Classe</label>
+            <select id="cf-class-select">
+              <option value="D">D</option>
+              <option value="C">C</option>
+              <option value="B">B</option>
+              <option value="A">A</option>
+              <option value="S1">S1</option>
+              <option value="S2">S2</option>
+              <option value="X">X</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cf-pi">PI (100 a 999)</label>
+            <input id="cf-pi" type="number" min="100" max="999" placeholder="Ex.: 555" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cf-notes">Observações (opcional)</label>
+          <input id="cf-notes" type="text" placeholder="Ex.: Setup de terra, tração integral" />
+        </div>
+
+        <div class="field">
+          <label for="cf-image-file">Foto do carro (opcional)</label>
+          <div id="cf-image-dropzone">
+            <input id="cf-image-file" type="file" accept="image/*" />
+          </div>
+        </div>
+
+        <div class="field hidden" id="cf-merge-wrap">
+          <label for="cf-merge-select">Unificar outro carro duplicado neste</label>
+          <div class="link-action-cell">
+            <select id="cf-merge-select"></select>
+            <button type="button" class="btn btn-secondary" id="btn-cf-merge">Unificar</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="car-form-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Carro</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL: SCREENSHOT PREVIEW -->
   <div id="shot-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shot-modal-title">
     <div class="modal-backdrop" id="shot-modal-backdrop"></div>
@@ -674,6 +877,6 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/static/app.js"></script>
+  <script type="module" src="/static/app.js?v=2.2"></script>
 </body>
 </html>
